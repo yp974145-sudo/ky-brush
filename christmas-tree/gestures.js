@@ -1,7 +1,8 @@
 const VERSION='0.10.3';
 const sources=[
- {js:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/+esm',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/wasm'},
- {js:'https://esm.sh/@mediapipe/tasks-vision@'+VERSION,wasm:'https://unpkg.com/@mediapipe/tasks-vision@'+VERSION+'/wasm'}
+ {js:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/vision_bundle.mjs',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/wasm'},
+ {js:'https://unpkg.com/@mediapipe/tasks-vision@'+VERSION+'/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@'+VERSION+'/wasm'},
+ {js:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/+esm',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/wasm'}
 ];
 const modelAssetPath='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.5);
@@ -23,10 +24,11 @@ export function classifyHand(h){
 }
 export async function createGestureDetector(preferCPU=false){
  let lastError;
+ const timeout=(promise,ms)=>{let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('手势模型网络超时')),ms);})]).finally(()=>clearTimeout(timer));};
  for(const source of sources){
   try{
-   const {FilesetResolver,HandLandmarker}=await import(source.js);
-   const files=await FilesetResolver.forVisionTasks(source.wasm);
+   const {FilesetResolver,HandLandmarker}=await timeout(import(source.js),12000);
+   const files=await timeout(FilesetResolver.forVisionTasks(source.wasm),12000);
    for(const delegate of (preferCPU?['CPU','GPU']:['GPU','CPU'])){
     try{
      const detector=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath,delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.35});
