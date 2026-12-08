@@ -407,3 +407,6 @@ kbd { font: 10px system-ui, sans-serif; border: 1px solid var(--line); border-ra
 .gesture-panel[data-camera-state="idle"],.gesture-panel[data-camera-state="error"]{border:1px solid #d8bd7a88;background:#102b29db}
 .gesture-panel[data-camera-state="ready"]{background:#06172566}
 .gesture-panel[data-camera-state="ready"] .camera-button{color:#b4f3c3;border-color:#6fcf8e66}
+
+/* Keep a genuine video layout size for mobile decoder compatibility, with no visible preview. */
+#camera-feed,#camera-feed[hidden]{width:160px!important;height:120px!important;max-height:none!important;opacity:.001!important;z-index:-5!important;pointer-events:none!important}
