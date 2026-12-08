@@ -1,0 +1,54 @@
+name: Verify Friends Christmas V19
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-friends-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify local camera and restart
+        run: |
+          set -eu
+          mkdir -p /tmp/friends-review
+          npm install --prefix /tmp/friends-review --no-audit --no-fund playwright@1.51.1
+          /tmp/friends-review/node_modules/.bin/playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/xmas-server.log 2>&1 &
+          cat >/tmp/friends-review/check.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox']});
+            try{
+              const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,permissions:['camera']});
+              const p=await ctx.newPage(),errors=[];
+              p.on('pageerror',e=>errors.push(e.message));
+              p.on('console',m=>{if(m.type()==='error'&&/shader|webglprogram/i.test(m.text()))errors.push(m.text());});
+              await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+              await p.addInitScript(()=>{const original=navigator.permissions.query.bind(navigator.permissions);navigator.permissions.query=options=>options.name==='camera'?Promise.reject(new Error('Camera permission query unsupported')):original(options);});
+              await p.goto('http://127.0.0.1:8765/christmas-tree/friends-preview.html',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>document.querySelector('#experience').dataset.edition==='starlight',undefined,{timeout:40000});
+              await p.click('.letter h1');
+              const ready=()=>p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:120000});
+              await ready();await p.waitForTimeout(1400);
+              const get=()=>p.evaluate(()=>({state:document.querySelector('.gesture-panel').dataset.cameraState,status:document.querySelector('#camera-status').textContent,videoWidth:document.querySelector('#camera-feed').videoWidth,live:document.querySelector('#camera-feed').srcObject?.getVideoTracks()[0]?.readyState,caption:document.querySelector('.dedication').textContent}));
+              const first=await get();console.log('FIRST_CLICK',JSON.stringify(first));if(!first.videoWidth||first.live!=='live'||!first.caption.includes('好朋友做的圣诞树'))throw Error('Startup failed');
+              await p.screenshot({path:'/tmp/friends-review/tree-390.png'});
+              await p.click('#camera');await p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='idle',undefined,{timeout:8000});
+              if(await p.locator('#camera-feed').evaluate(v=>v.srcObject!==null))throw Error('Camera not released');
+              await p.click('#camera');await ready();await p.waitForTimeout(1800);const restarted=await get();console.log('RESTART',JSON.stringify(restarted),JSON.stringify(errors));if(!restarted.videoWidth||restarted.live!=='live'||errors.length)throw Error('Restart failed');
+              await ctx.close();
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/friends-review/check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: friends-review
+          path: /tmp/friends-review/*.png
+          if-no-files-found: ignore
