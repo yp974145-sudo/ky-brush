@@ -8,7 +8,7 @@ permissions:
   contents: write
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
                 page.on('pageerror',e=>console.log('PAGE ERROR:',e.message));
                 page.on('console',m=>{if(m.type()==='error')console.log('CONSOLE ERROR:',m.text());});
                 await page.goto('http://127.0.0.1:8765/christmas-tree/',{waitUntil:'domcontentloaded'});
-                await page.waitForFunction(()=>document.querySelector('#experience').dataset.renderer,{timeout:40000});
+                await page.waitForFunction(()=>document.querySelector('#experience').dataset.renderer,undefined,{timeout:40000});
                 const info=await page.evaluate(()=>({renderer:document.querySelector('#experience').dataset.renderer,error:document.querySelector('#experience').dataset.renderError,canvas:document.querySelector('#scene').width}));
                 console.log(JSON.stringify(info));if(info.renderer!=='webgl')throw Error('3D fallback: '+info.error);
                 await page.waitForTimeout(1800);
