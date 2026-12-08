@@ -1,0 +1,57 @@
+name: Verify Starlight Christmas V18
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-starlight-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check real renderer, layout and camera
+        run: |
+          set -eu
+          mkdir -p /tmp/starlight-review
+          npm install --prefix /tmp/starlight-review --no-audit --no-fund playwright@1.51.1
+          /tmp/starlight-review/node_modules/.bin/playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/xmas-server.log 2>&1 &
+          cat >/tmp/starlight-review/check.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox']});
+            try{
+              for(const viewport of [{width:390,height:844},{width:1280,height:720}]){
+                const ctx=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:viewport.width===390,permissions:['camera']});
+                const page=await ctx.newPage(),errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                page.on('console',m=>{if(m.type()==='error'&&/shader|webglprogram/i.test(m.text()))errors.push(m.text());});
+                await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+                await page.goto('http://127.0.0.1:8765/christmas-tree/starlight-preview.html',{waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#experience').dataset.edition==='starlight',undefined,{timeout:40000});
+                await page.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:65000});
+                await page.evaluate(()=>document.fonts.ready);
+                const layout=await page.evaluate(()=>{const b=document.querySelector('#title').getBoundingClientRect();return {title:document.querySelector('#title').textContent,left:b.left,right:b.right,bottom:b.bottom,viewport:innerWidth,video:document.querySelector('#camera-feed').videoWidth};});
+                if(layout.right>viewport.width+1||layout.left<0||!layout.video)throw Error('Layout or video '+JSON.stringify(layout));
+                await page.waitForTimeout(1400);
+                await page.screenshot({path:'/tmp/starlight-review/tree-'+viewport.width+'.png'});
+                await page.evaluate(()=>document.querySelector('#toggle-scene').click());
+                await page.waitForTimeout(2200);
+                await page.screenshot({path:'/tmp/starlight-review/scatter-'+viewport.width+'.png'});
+                await page.evaluate(()=>document.querySelector('#next-photo').click());await page.waitForTimeout(1800);
+                await page.screenshot({path:'/tmp/starlight-review/photo-'+viewport.width+'.png'});
+                console.log('RESULT',viewport.width,JSON.stringify(layout),JSON.stringify(errors));if(errors.length)throw Error(errors.join('\n'));await ctx.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/starlight-review/check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starlight-visual-review
+          path: /tmp/starlight-review/*.png
+          if-no-files-found: ignore
