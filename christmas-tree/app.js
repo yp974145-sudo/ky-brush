@@ -6,7 +6,7 @@ let scene;
 let canvas=byId('scene');
 const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
 try {
-  const {createScene}=await import('./scene3d.js?v=11');
+  const {createScene}=await import('./scene3d.js?v=12');
   scene=createScene(canvas);
   experience.dataset.renderer='webgl';
 } catch(error) {
@@ -328,7 +328,14 @@ async function startCamera(){
    track?.addEventListener('ended',()=>{if(cameraStream!==stream)return;stopCamera('摄像头断开 · 点击重新开启');});
   }
   status('摄像头已授权 · 正在启动');
-  await cameraFeed.play();await waitForVideo();
+  // Some mobile browsers leave play() pending even after camera permission is granted.
+  const playResult=cameraFeed.play();
+  if(playResult?.catch)playResult.catch(e=>console.warn('Video playback:',e));
+  try{await waitForVideo();}catch(e){
+   cameraFeed.pause();cameraFeed.srcObject=null;cameraFeed.srcObject=cameraStream;
+   cameraFeed.play()?.catch(err=>console.warn('Video retry:',err));
+   await waitForVideo();
+  }
   if(token!==session||leaving||userStopped)return;
   toggleLabel(camera,true,'关闭摄像头','开启摄像头');
   status('摄像头已开启 · 加载手势模型');
@@ -347,7 +354,7 @@ async function startCamera(){
    else if(e.name==='NotReadableError'||e.name==='AbortError')status('摄像头被占用 · 关闭其他应用后重试');
    else status('摄像头启动失败 · 点此重试');
   }else{
-   status('摄像头已开 · 模型加载失败，点击重试');
+   status(cameraFeed.readyState<2||!cameraFeed.videoWidth?'摄像头已授权 · 视频未就绪，点击重试':'摄像头已开 · 模型加载失败，点击重试');
    if(++attempts<=2){preferCPU=true;retryTimer=setTimeout(startCamera,2000);}
   }
  }finally{clearTimeout(permissionTimer);starting=false;}
