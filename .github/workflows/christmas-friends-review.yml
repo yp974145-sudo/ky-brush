@@ -32,7 +32,7 @@ jobs:
               await p.addInitScript(()=>{const original=navigator.permissions.query.bind(navigator.permissions);navigator.permissions.query=options=>options.name==='camera'?Promise.reject(new Error('Camera permission query unsupported')):original(options);});
               await p.goto('http://127.0.0.1:8765/christmas-tree/friends-preview.html',{waitUntil:'domcontentloaded'});
               await p.waitForFunction(()=>document.querySelector('#experience').dataset.edition==='starlight',undefined,{timeout:40000});
-              await p.click('.letter h1');
+              await p.touchscreen.tap(190,420);
               const ready=()=>p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:120000});
               await ready();await p.waitForTimeout(1400);
               const get=()=>p.evaluate(()=>({state:document.querySelector('.gesture-panel').dataset.cameraState,status:document.querySelector('#camera-status').textContent,videoWidth:document.querySelector('#camera-feed').videoWidth,live:document.querySelector('#camera-feed').srcObject?.getVideoTracks()[0]?.readyState,caption:document.querySelector('.dedication').textContent}));
