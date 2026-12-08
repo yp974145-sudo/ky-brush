@@ -1,0 +1,5 @@
+/* Keep camera video composited in the viewport for Android decoders.
+   Every video pixel is black, and the camera icon is painted above it. */
+#camera.camera-button{position:relative;isolation:isolate;overflow:hidden}
+#camera #camera-feed,#camera #camera-feed[hidden]{position:absolute!important;inset:0!important;display:block!important;visibility:visible!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;opacity:1!important;filter:brightness(0)!important;clip-path:none!important;z-index:0!important;border-radius:50%!important;object-fit:cover!important;pointer-events:none!important;transform:none!important}
+#camera .symbol{position:relative;z-index:1}
