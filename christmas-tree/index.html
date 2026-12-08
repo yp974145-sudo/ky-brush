@@ -1,20 +1,196 @@
-<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Merry Christmas · 给好朋友的圣诞树</title><style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090e;color:#ffe4a5;font-family:Georgia,"Times New Roman",serif}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}header{position:fixed;top:max(22px,env(safe-area-inset-top));left:0;right:0;text-align:center;pointer-events:none}h1{font-weight:400;letter-spacing:.16em;font-size:clamp(23px,5.5vw,43px);margin:0;text-shadow:0 0 22px #ffb42c88}header p{font:11px system-ui;letter-spacing:.24em;color:#dfb96d;margin:12px 0}.tag{border:1px solid #ad85474d;border-radius:100px;padding:5px 12px;font:10px system-ui;letter-spacing:.15em;color:#b99456}footer{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;padding:8px 12px;background:linear-gradient(transparent,#08090edb)}.wish{font:14px system-ui;letter-spacing:.12em;color:#ffe2a5;margin:7px 0 12px}.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}button{background:#19150f;color:#edcb88;border:1px solid #99753e78;padding:9px 13px;border-radius:30px;font:12px system-ui;cursor:pointer;touch-action:manipulation}button:active{background:#6b461d}#status{font:11px system-ui;color:#c2a675;margin:8px 0 0;min-height:15px}video{position:fixed;width:90px;right:10px;top:100px;border-radius:9px;transform:scaleX(-1);display:none;opacity:.7}dialog{max-width:90vw;background:#17130f;color:#ffe2a5;border:1px solid #99753e;border-radius:14px;padding:20px;font:14px system-ui}input{width:100%;padding:12px;margin:10px 0;background:#0a0909;border:1px solid #99753e;color:#fff;border-radius:8px;font:16px system-ui}dialog::backdrop{background:#000b}
-#handView{display:none;position:fixed;inset:auto 10px auto auto;top:100px;width:112px;height:84px;pointer-events:none}video{width:112px;height:84px;object-fit:fill}#photoModal{position:fixed;inset:0;background:#00101aba;z-index:8;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;backdrop-filter:blur(8px)}#photoModal[hidden]{display:none}#photoLarge{max-width:84vw;max-height:68vh;object-fit:contain;border:8px solid #fff3d5;box-shadow:0 0 55px #ffc65899;transform:rotate(-2deg)}#photoModal small{color:#fff2d0;font:12px system-ui}header{text-shadow:0 0 20px #31e9ba88}footer{background:linear-gradient(transparent,#041020d9)}.wish{color:#ffebba}button{background:#0b2130b8;border-color:#74b6ab65}#status{color:#b9d8d5}header p{color:#a5ded0}header{top:max(24px,env(safe-area-inset-top))}h1{font:italic 400 clamp(30px,7vw,59px) Georgia,serif;letter-spacing:-.02em;color:#fff0d6;text-shadow:0 0 28px #fbcf7670}header p{font-size:10px;letter-spacing:.29em;color:#a9e9e0;margin:8px 0 12px}.tag{border:0;color:#b8c9d0;font-size:9px;letter-spacing:.18em}footer{pointer-events:none;bottom:max(10px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#05121bb8);padding:16px 12px 5px}.wish{font-size:clamp(11px,3.3vw,15px);margin:5px 0 9px}.guide{font:11px/1.8 system-ui;color:#e2f1eea8;letter-spacing:.04em}#status{font-size:10px;min-height:14px;margin:5px 0;color:#a4c8c6}.photoAdd{position:fixed;right:14px;top:max(12px,env(safe-area-inset-top));padding:9px 13px;background:#091f2db5;border:1px solid #a2e2cf45;color:#d5f5eb;backdrop-filter:blur(8px);z-index:4}#photoInput{display:none}#video,#handView{position:fixed!important;top:0!important;left:0!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;display:block!important}#photoLarge{border:6px solid #fff0d0;border-radius:5px}@media(max-width:600px){.photoAdd{top:auto;bottom:max(111px,calc(env(safe-area-inset-bottom) + 100px));font-size:11px}}@media(max-height:500px){header{top:8px}h1{font-size:28px}header p{margin:4px 0}.tag{display:none}footer{padding:2px;bottom:3px}.wish{display:none}.photoAdd{top:8px;bottom:auto}.guide{font-size:10px;line-height:1.5}}#albumInput{display:none}#albumDialog{width:min(90vw,390px);border:1px solid #78b8ac55;background:#081b29f5;color:#ecf5ef;padding:23px;border-radius:20px;box-shadow:0 20px 80px #0008;font:14px/1.65 system-ui}#albumDialog h2{font:24px Georgia,serif;color:#ffdfaa;margin:0 0 12px}#albumDialog p{margin:9px 0;color:#d2e2e2}#albumDialog small{display:block;color:#a9c6c6;margin-top:12px}.albumActions{display:grid;gap:8px;margin:17px 0}.albumActions button{font-size:13px;padding:10px;letter-spacing:0}#land,#gpu{pointer-events:none}#land{z-index:0}#gpu{z-index:1}#c{z-index:2}header,footer{z-index:3}header h1{font-style:normal;font-weight:400;letter-spacing:-.035em;text-shadow:0 0 30px #ffd89344}header p{color:#d7b788;letter-spacing:.35em}header .tag{color:#e1d7bd99}.photoAdd{backdrop-filter:none;background:#081925d9;border-color:#f4d5a449;color:#f7dfb1}footer{background:linear-gradient(transparent,#030b16a6)}#photoModal{backdrop-filter:none;background:#030911e8}.wish{color:#f8e5c6}#status{opacity:.7}.guide{color:#e8ddc7aa}#albumDialog{background:#071520f8}#music{position:fixed;left:14px;top:max(12px,env(safe-area-inset-top));z-index:6;border-radius:50%;width:36px;height:36px;padding:0;background:#0c1a22c5;border:1px solid #e5cb9955;color:#ffe6bd;font:19px serif;backdrop-filter:blur(7px)}#music[data-on=true]{color:#ffdb82;box-shadow:0 0 19px #ffd17a40}header h1{color:#fff2d7;letter-spacing:-.045em;text-shadow:0 0 28px #ffd68850}header p{color:#d8c09d}header .tag{color:#e2d8bd99}footer{background:linear-gradient(transparent,#050911af)}.wish{color:#ffecd0}.guide{color:#e1dfd0a8}#status{color:#b4c8bca9}@media(max-width:600px){#music{left:12px;top:max(12px,env(safe-area-inset-top))}}@media(max-height:500px){#music{top:8px}}#status{pointer-events:auto;cursor:pointer;touch-action:manipulation;padding:4px 12px;display:inline-block;min-height:20px}#video{width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}#music{z-index:8}</style></head><body><canvas id="land"></canvas><canvas id="gpu"></canvas><canvas id="c"></canvas><header><h1>Merry Christmas</h1><p>A WINTER NIGHT · 2026</p><span class="tag">✦ &nbsp; A LITTLE MAGIC FOR YOU &nbsp; ✦</span></header><video id="video" autoplay playsinline muted></video><canvas id="handView"></canvas><div id="photoModal" hidden><img id="photoLarge" alt="回忆照片"><small>轻触关闭 · 捏合查看下一张</small></div><footer><div class="wish" id="wish">比圣诞先来的，是好朋友的祝福。</div><div class="guide">张开手掌 · 散开　握拳 · 聚合<br>捏合 · 看照片　左右移动 · 旋转</div><div id="status" role="status">正在准备手势互动…</div></footer><button id="music" aria-label="播放或暂停背景音乐">♫</button><button id="photos" class="photoAdd">＋ 添加照片</button><input type="file" id="photoInput" accept="image/*" multiple hidden><input type="file" id="albumInput" accept=".json,.xmas,application/json" hidden><dialog id="albumDialog"><h2>专属圣诞回忆</h2><p id="albumCount"></p><p>照片只保存在此浏览器。生成照片包后，可以私下发给不同朋友。</p><div class="albumActions"><button id="pickPhotos">选择照片（替换当前相册）</button><button id="exportAlbum">分享私密照片包</button><button id="importAlbum">导入收到的照片包</button><button id="clearAlbum">清空本机照片</button><button id="closeAlbum">完成</button></div><small>照片包包含照片的压缩副本，收到文件的人可以查看，请仅发给信任的人。照片不会上传到 GitHub。</small></dialog>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#040612"><title>星尘圣诞树 · Merry Christmas</title><style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040612;color:#fff0f5;font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}
+#bg,#gl,#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#bg{z-index:0;pointer-events:none}#gl{z-index:1;pointer-events:none}#c{z-index:2}
+header{position:fixed;left:0;right:0;top:max(25px,env(safe-area-inset-top));text-align:center;z-index:4;pointer-events:none}
+header .sub{font:10px system-ui;letter-spacing:.3em;color:#cdd5f0a6}
+header h1{font:italic 400 clamp(34px,7.5vw,65px) Georgia,"Times New Roman",serif;margin:10px 0 7px;letter-spacing:-.04em;color:#ffeff9;text-shadow:0 0 14px #ff9fd780,0 0 48px #e7d0fa45}
+header small{font:9px system-ui;letter-spacing:.21em;color:#d7ccdf8c}
+footer{position:fixed;z-index:4;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));padding:48px 12px 5px;background:linear-gradient(transparent,#050719c6);pointer-events:none;text-align:center}
+#wish{font-size:clamp(12px,3.5vw,16px);letter-spacing:.10em;line-height:1.65;color:#ffe9f6;text-shadow:0 0 20px #e79bca64,0 2px 9px #000;margin:0 0 11px}
+.guide{color:#d1c9d9ae;font-size:10px;letter-spacing:.04em;line-height:1.85}
+#status{color:#b9bace9b;font:10px/1.5 system-ui;display:inline-block;min-height:22px;padding:4px 16px;pointer-events:auto;cursor:pointer;touch-action:manipulation}
+button{font:12px system-ui;color:#f8e9f7;background:#141128bc;border:1px solid #ffc5ef47;border-radius:28px;padding:10px 13px;cursor:pointer}
+button:active{transform:scale(.97)}
+#music,#photos{z-index:7;position:fixed;top:max(14px,env(safe-area-inset-top));backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+#music{left:14px;width:38px;height:38px;padding:0;font:20px Georgia,serif;border-radius:50%}#music[data-on=true]{box-shadow:0 0 20px #e5aad0aa;color:#ffdced}
+#photos{right:14px;font-size:11px}
+#video{position:fixed;width:2px;height:2px;left:-4px;top:-4px;opacity:0;pointer-events:none}
+#photoModal{position:fixed;inset:0;background:#060714eb;z-index:10;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+#photoModal[hidden]{display:none}#photoLarge{max-width:82vw;max-height:70vh;object-fit:contain;border:7px solid #fff2ef;border-radius:2px;box-shadow:0 0 45px #ffb6db65;transform:rotate(-2deg)}
+#photoModal small{font:12px system-ui;color:#e9d4e3}
+#photoInput,#albumInput{display:none}
+#albumDialog{width:min(92vw,410px);background:#171325;color:#ffe9f7;border:1px solid #efbbdf57;border-radius:20px;box-shadow:0 20px 60px #0009;padding:21px;font:14px/1.6 system-ui}
+#albumDialog::backdrop{background:#01020bc9}#albumDialog h2{font:italic 28px Georgia,serif;color:#ffdaee;margin:0 0 9px}
+#albumDialog p{color:#d9cfe0;margin:8px 0}#albumDialog small{color:#b5acbf;display:block;margin-top:10px}
+.albumActions{display:grid;gap:8px;margin:16px 0}.albumActions button{font-size:13px;border-radius:11px}
+@media(max-width:600px){header{top:max(65px,calc(env(safe-area-inset-top) + 20px))}header h1{font-size:39px}#photos{right:12px}#music{left:12px}footer{padding-top:32px}}
+@media(max-height:580px){header{top:12px}header h1{font-size:30px;margin:4px 0}header small{display:none}footer{bottom:5px;padding-top:15px}#wish{font-size:11px;margin-bottom:6px}}
+</style></head><body>
+<canvas id="bg"></canvas><canvas id="gl"></canvas><canvas id="c"></canvas>
+<header><div class="sub">A LITTLE MAGIC, JUST FOR YOU</div><h1>Merry Christmas</h1><small>✦ THE STARS ARE GLOWING FOR YOU ✦</small></header>
+<video id="video" autoplay muted playsinline></video>
+<button id="music" aria-label="播放或暂停音乐">♫</button><button id="photos">＋ 添加照片</button>
+<div id="photoModal" hidden><img id="photoLarge" alt="珍贵回忆"><small>轻触任意位置关闭照片</small></div>
+<footer><p id="wish">比圣诞先来的，是好朋友的祝福。</p><div class="guide">🖐 张开 · 星尘散开　✊ 握拳 · 重新聚合<br>🤏 捏合 · 看照片　↔ 左右移动 · 旋转</div><div id="status" role="status">星光正在为你聚集 · 轻触播放音乐</div></footer>
+<input type="file" id="photoInput" accept="image/*" multiple hidden>
+<input type="file" id="albumInput" accept=".json,.xmas,application/json" hidden>
+<dialog id="albumDialog"><h2>专属圣诞回忆</h2><p id="albumCount"></p><p>照片只保存在当前浏览器，不会上传到公开的 GitHub 仓库。你可以为每位好友制作独立照片包。</p><div class="albumActions"><button id="pickPhotos">选择照片（替换当前相册）</button><button id="exportAlbum">私发照片包</button><button id="importAlbum">导入收到的照片包</button><button id="clearAlbum">清空本机照片</button><button id="closeAlbum">返回圣诞树</button></div><small>照片包未经加密，收到文件的人能查看照片，请不要公开发送。</small></dialog>
 <script>
-const $=id=>document.getElementById(id),c=$('c'),ctx=c.getContext('2d'),land=$('land'),lc=land.getContext('2d',{alpha:false}),gpu=$('gpu'),params=new URLSearchParams(location.search);
+const $=id=>document.getElementById(id), c=$('c'), ctx=c.getContext('2d'), bg=$('bg'), bc=bg.getContext('2d',{alpha:false}), gpu=$('gl'), params=new URLSearchParams(location.search);
 if(params.has('wish'))$('wish').textContent=params.get('wish');
-let W,H,D,scale,cx,cy,landDirty=true;function resize(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,W<700?1.1:1.45);c.width=Math.round(W*D);c.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);gpu.width=c.width;gpu.height=c.height;let bd=Math.min(1,900/Math.max(W,H));land.width=Math.round(W*bd);land.height=Math.round(H*bd);lc.setTransform(bd,0,0,bd,0,0);scale=Math.min(W*.43,H*.29);cx=W/2;cy=H*.48;landDirty=true}resize();addEventListener('resize',resize);
-let rand=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
-const colors=['#f5c36a','#ffdc88','#fff0ba','#085b43','#2c9874','#fff9e8','#d85c50','#8dc9cd'],particles=[],snow=[];
-function particle(x,y,z,sz,col,kind){particles.push({x,y,z,sz,col,kind,phase:rand(0,TAU),sx:rand(-1.65,1.65),sy:rand(-1.5,1.45),sz3:rand(-1.35,1.35)})}
+const TAU=Math.PI*2,rand=(a,b)=>a+Math.random()*(b-a),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+let W=1,H=1,D=1,cx=0,cy=0,scale=1,angle=0,offset=0,spread=0,target=0,lastFrame=0,startTime=performance.now(),lastBg=0;
 const mobile=innerWidth<700;
-for(let i=0;i<(mobile?3200:5800);i++){let u=Math.pow(Math.random(),.8),a=rand(0,TAU),tier=1-.23*((u*9)%1),r=(.025+.86*u)*tier*Math.pow(Math.random(),.45),k=Math.random();particle(Math.cos(a)*r,-1+u*1.88,Math.sin(a)*r,rand(.65,1.45),colors[k<.22?0:k<.44?1:k<.64?2:k<.87?3:4],0)}
-for(let i=0;i<(mobile?460:760);i++){let u=i/(mobile?459:759),a=u*TAU*7.2,r=(.045+.86*u)*1.03;particle(Math.cos(a)*r,-1+1.88*u,Math.sin(a)*r,rand(1.55,2.4),colors[i%5===0?5:1],1)}
-for(let i=0;i<(mobile?100:180);i++){let u=rand(.08,.98),a=rand(0,TAU),r=(.025+.86*u)*rand(.86,1.04);particle(Math.cos(a)*r,-1+1.88*u,Math.sin(a)*r,rand(2.2,4.6),colors[[4,5,6,7][i%4]],2)}
-for(let i=0;i<55;i++)snow.push({x:Math.random(),y:Math.random(),s:rand(.3,1.6),v:rand(.012,.06),p:rand(0,TAU)});
-function star(x,y,r,color,alpha=1){ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<10;i++){let a=i*Math.PI/5-Math.PI/2,q=i%2?r*.42:r;let xx=x+Math.cos(a)*q,yy=y+Math.sin(a)*q;i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy)}ctx.closePath();ctx.fill();ctx.restore()}
+const layers=[],twinkles=[],snow=[],dust=[],gifts=[];
+const colors={blush:['#ffd7ef','#fff5fc','#f0afd7','#ffe4f2','#ffcae3','#fffaff'],ribbon:['#fff9ff','#ffe1f6','#fbc4ef','#faf0ff'],crystal:['#fff7ff','#eab9ff','#dce7ff','#fff3fc']};
+function addPoint(x,y,z,size,color,type,delay){
+ const sc=rand(-1.8,1.8), sy=rand(-1.5,1.5), sz=rand(-1.65,1.65);
+ layers.push({x,y,z,sc,sy,sz,size,color,type,delay,phase:rand(0,TAU)})
+}
+const leafCount=mobile?7800:14500, ribbonCount=mobile?2200:3900, sparkleCount=mobile?580:950;
+for(let i=0;i<leafCount;i++){
+ let u=Math.pow(Math.random(),.83),a=rand(0,TAU),branch=.77+.23*Math.cos(u*TAU*8),r=(.035+.94*u)*branch*Math.pow(Math.random(),.45);
+ let col=colors.blush[Math.floor(rand(0,colors.blush.length))];
+ addPoint(Math.cos(a)*r,-.96+u*1.9,Math.sin(a)*r,rand(.7,1.7),col,0,(1-u)*3.2+rand(0,.9));
+}
+for(let i=0;i<ribbonCount;i++){
+ let u=i/(ribbonCount-1),a=u*TAU*7.35+.15,r=.044+u*.92;
+ let rr=r*rand(.975,1.027);
+ addPoint(Math.cos(a)*rr,-.96+u*1.9,Math.sin(a)*rr,rand(1.05,2.8),colors.ribbon[i%4],1,(1-u)*3.15+rand(0,.38));
+}
+for(let i=0;i<sparkleCount;i++){
+ let u=rand(.055,.99),a=rand(0,TAU),r=(.035+.94*u)*rand(.8,1.04);
+ addPoint(Math.cos(a)*r,-.96+u*1.9,Math.sin(a)*r,rand(2,4.6),colors.crystal[i%4],2,(1-u)*3.2+rand(0,.7))
+}
+for(let i=0;i<(mobile?400:650);i++){
+ const a=rand(0,TAU),r=rand(.25,1.45),y=rand(.85,1.2);
+ addPoint(Math.cos(a)*r,y,Math.sin(a)*r,rand(.5,1.5),colors.ribbon[i%4],3,rand(.2,1.8));
+}
+for(let i=0;i<(mobile?145:230);i++){twinkles.push({x:Math.random(),y:Math.random()*.78,r:rand(.25,1.2),p:rand(0,TAU)})}
+for(let i=0;i<(mobile?78:110);i++){snow.push({x:Math.random(),y:Math.random(),speed:rand(.012,.033),r:rand(.4,1.45),phase:rand(0,TAU)})}
+for(let i=0;i<2;i++)gifts.push({x:i?-.43:.34,y:i?.89:.93,s:i?.14:.19,color:i?'#f3c4d6':'#b8d0ff'});
+const spriteColors=layers.map(p=>p.color);
+function resize(){
+ W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,mobile?1.5:1.75);
+ bg.width=Math.round(W*D);bg.height=Math.round(H*D);bc.setTransform(D,0,0,D,0,0);
+ c.width=Math.round(W*D);c.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0);
+ gpu.width=Math.round(W*D);gpu.height=Math.round(H*D);
+ cx=W/2;cy=H*.46;scale=Math.min(W*.43,H*.295,300);
+ drawBackground(0)
+}
+addEventListener('resize',resize);
+function drawBackground(t){
+ let g=bc.createLinearGradient(0,0,0,H);g.addColorStop(0,'#030711');g.addColorStop(.46,'#070c23');g.addColorStop(.79,'#0b1a2d');g.addColorStop(1,'#050610');bc.fillStyle=g;bc.fillRect(0,0,W,H);
+ let glow=bc.createRadialGradient(cx,H*.38,0,cx,H*.38,W*.92);glow.addColorStop(0,'#3b214c50');glow.addColorStop(.55,'#18223d24');glow.addColorStop(1,'#070c1d00');bc.fillStyle=glow;bc.fillRect(0,0,W,H);
+ for(let k=0;k<3;k++){
+  let base=H*(.19+k*.075),a=H*(.035+k*.018),rgb=['61,230,179','79,180,245','161,112,219'][k];
+  let wave=x=>base+a*Math.sin(x/W*7.6+t*.11+k*1.8)+a*.48*Math.sin(x/W*13.5-t*.1+k);
+  for(let x=0;x<W;x+=5){
+   let y=wave(x),hh=H*(.14+.05*Math.sin(x/W*6+t*.1)**2);
+   let v=bc.createLinearGradient(x,y-hh,x,y+8);v.addColorStop(0,'rgba('+rgb+',0)');v.addColorStop(.64,'rgba('+rgb+',.022)');v.addColorStop(.94,'rgba('+rgb+',.13)');v.addColorStop(1,'rgba('+rgb+',0)');bc.fillStyle=v;bc.fillRect(x,y-hh,6,hh+8)
+  }
+  bc.beginPath();for(let x=0;x<=W+6;x+=6){let y=wave(x);if(x===0)bc.moveTo(x,y);else bc.lineTo(x,y)}
+  bc.strokeStyle='rgba('+rgb+',.16)';bc.lineWidth=2;bc.stroke()
+ }
+ // A restrained winter horizon, below the bright tree.
+ bc.fillStyle='#071423';bc.beginPath();bc.moveTo(0,H);
+ for(let i=-1;i<=18;i++){let x=i*W/17,high=H*(.8-.018*Math.sin(i*2.14)**2);bc.lineTo(x,high)}
+ bc.lineTo(W,H);bc.fill();
+ let ground=bc.createRadialGradient(cx,H*.8,5,cx,H*.8,scale*1.34);ground.addColorStop(0,'#ffd4f326');ground.addColorStop(.45,'#eec5e20f');ground.addColorStop(1,'#ffdaff00');bc.fillStyle=ground;bc.fillRect(cx-scale*1.4,H*.8-scale,scale*2.8,scale*2);
+}
+let gl=null,shaderProgram=null,glReady=false,uniforms={},glBuffer=null;
+function setupGPU(){
+ try{
+  gl=gpu.getContext('webgl',{alpha:true,antialias:false,depth:false,stencil:false,powerPreference:'high-performance'});
+  if(!gl)throw Error('WebGL unavailable');
+  const vs='attribute vec3 aPos;attribute vec3 aScatter;attribute vec3 aColor;attribute vec3 aMeta;uniform vec2 uViewport;uniform vec2 uCenter;uniform float uScale,uAngle,uSpread,uIntro,uTime,uPixel;varying vec3 vColor;varying float vKind,vPhase,vBorn;void main(){float born=smoothstep(0.,1.6,uIntro-aMeta.z);float morph=max(uSpread,1.-born);vec3 p=mix(aPos,aScatter,morph);float cs=cos(uAngle),sn=sin(uAngle),rx=p.x*cs-p.z*sn,rz=p.x*sn+p.z*cs,pr=3.7/(3.7-rz);vec2 xy=uCenter+vec2(rx,p.y)*uScale*pr;gl_Position=vec4(xy/uViewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);vColor=aColor;vKind=aMeta.y;vPhase=aMeta.w;vBorn=born;gl_PointSize=clamp(aMeta.x*pr*uPixel*(vKind<.5?3.35:6.1)*max(.75,uScale/158.),1.,65.);}';
+  const fs='precision mediump float;varying vec3 vColor;varying float vKind,vPhase,vBorn;uniform float uTime;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);if(r>1.)discard;float tw=pow(.62+.38*abs(sin(uTime*1.9+vPhase)),2.);float core=exp(-r*r*19.),halo=exp(-r*r*4.4)*(1.-smoothstep(.83,1.,r));float cross=max(exp(-abs(p.x)*40.)*exp(-abs(p.y)*3.4),exp(-abs(p.y)*40.)*exp(-abs(p.x)*3.4));vec3 col=vColor;float a;if(vKind<.5){a=(core*.87+halo*.19)*(.75+.25*tw);}else if(vKind<1.5){a=(core*.99+halo*.27+cross*.17)*(.73+.27*tw);col=mix(col,vec3(1.,.965,1.),core*.55);}else if(vKind<2.5){a=(core+halo*.4+cross*.55)*(.58+.42*tw);col=mix(col,vec3(1.,1.,1.),core*.7);}else{a=(core*.9+halo*.13)*(.65+.35*tw);}a*=mix(.30,1.,vBorn);gl_FragColor=vec4(col,a); }';
+  const make=(typ,source)=>{let q=gl.createShader(typ);gl.shaderSource(q,source);gl.compileShader(q);if(!gl.getShaderParameter(q,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(q));return q};
+  shaderProgram=gl.createProgram();gl.attachShader(shaderProgram,make(gl.VERTEX_SHADER,vs));gl.attachShader(shaderProgram,make(gl.FRAGMENT_SHADER,fs));gl.linkProgram(shaderProgram);
+  if(!gl.getProgramParameter(shaderProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(shaderProgram));
+  gl.useProgram(shaderProgram);
+  let buffer=new Float32Array(layers.length*13);
+  for(let i=0;i<layers.length;i++){let p=layers[i],col=parseInt(p.color.slice(1),16);
+   buffer.set([p.x,p.y,p.z,p.sc,p.sy,p.sz,(col>>16&255)/255,(col>>8&255)/255,(col&255)/255,p.size,p.type,p.delay,p.phase],i*13)}
+  glBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,glBuffer);gl.bufferData(gl.ARRAY_BUFFER,buffer,gl.STATIC_DRAW);
+  [['aPos',0,3],['aScatter',3,3],['aColor',6,3],['aMeta',9,4]].forEach(arr=>{let loc=gl.getAttribLocation(shaderProgram,arr[0]);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,arr[2],gl.FLOAT,false,52,arr[1]*4)});
+  ['uViewport','uCenter','uScale','uAngle','uSpread','uIntro','uTime','uPixel'].forEach(key=>uniforms[key]=gl.getUniformLocation(shaderProgram,key));
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.disable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);glReady=true;
+ }catch(e){glReady=false;console.warn('GPU fallback',e)}
+}
+function paintParticles(t,elapsed){
+ if(glReady){
+  gl.viewport(0,0,gpu.width,gpu.height);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(shaderProgram);
+  gl.uniform2f(uniforms.uViewport,W,H);gl.uniform2f(uniforms.uCenter,cx,cy);gl.uniform1f(uniforms.uScale,scale);
+  gl.uniform1f(uniforms.uAngle,angle+offset);gl.uniform1f(uniforms.uSpread,spread);gl.uniform1f(uniforms.uIntro,elapsed);
+  gl.uniform1f(uniforms.uTime,t);gl.uniform1f(uniforms.uPixel,D);gl.drawArrays(gl.POINTS,0,layers.length);
+  return
+ }
+ // Canvas fallback retains the essential visual even without WebGL.
+ let co=Math.cos(angle+offset),si=Math.sin(angle+offset);
+ for(let i=0;i<layers.length;i+=3){let p=layers[i],born=clamp((elapsed-p.delay)/1.6,0,1),mix=Math.max(spread,1-born);
+  let x=p.x*(1-mix)+p.sc*mix,y=p.y*(1-mix)+p.sy*mix,z=p.z*(1-mix)+p.sz*mix;
+  let pr=3.7/(3.7-(x*si+z*co)),xx=cx+(x*co-z*si)*scale*pr,yy=cy+y*scale*pr;
+  ctx.globalAlpha=.55+.38*Math.sin(t*2+p.phase)**2;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(xx,yy,Math.max(.55,p.size*pr*.64),0,TAU);ctx.fill()
+ }ctx.globalAlpha=1
+}
+function ribbon(t,elapsed){
+ let finish=clamp((elapsed-.4)/4.1,0,1)*(1-spread*.95);if(finish<=0)return;
+ ctx.save();ctx.globalCompositeOperation='lighter';const rot=angle+offset;
+ const N=Math.max(8,Math.floor(finish*430));
+ ctx.beginPath();for(let j=0;j<=N;j++){
+  let f=j/430,u=1-f,theta=rot+u*TAU*7.35+.15,r=.05+u*.92;
+  let z=Math.sin(theta)*r,pr=3.7/(3.7-z);
+  let x=cx+Math.cos(theta)*r*scale*pr,y=cy+(-.96+u*1.9)*scale*pr;
+  if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)
+ }
+ ctx.shadowColor='#ff8ddc';ctx.shadowBlur=Math.max(12,scale*.09);ctx.strokeStyle='rgba(255,130,218,.26)';ctx.lineWidth=Math.max(3,scale*.035);ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+ ctx.shadowBlur=12;ctx.strokeStyle='rgba(255,184,236,.64)';ctx.lineWidth=Math.max(2,scale*.013);ctx.stroke();
+ ctx.shadowBlur=4;ctx.strokeStyle='rgba(255,254,255,.82)';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
+}
+function topper(t,elapsed){
+ const fade=clamp((elapsed-2.8)/2,0,1)*(1-spread);
+ if(fade<=0)return;
+ const y=cy-scale*1.083,r=Math.max(11,scale*.072);
+ ctx.save();ctx.globalAlpha=fade;ctx.translate(cx,y);ctx.globalCompositeOperation='lighter';ctx.shadowColor='#ffa7e9';ctx.shadowBlur=25;
+ ctx.strokeStyle='#fff0fd';ctx.lineWidth=2;ctx.beginPath();
+ ctx.moveTo(0,r*.64);ctx.bezierCurveTo(-r*.8,-r*.08,-r*1.05,-r*.75,0,-r*.35);ctx.bezierCurveTo(r*1.05,-r*.75,r*.8,-r*.08,0,r*.64);ctx.stroke();
+ ctx.shadowBlur=13;ctx.fillStyle='#ffe9f8';ctx.beginPath();ctx.arc(0,0,1.6+Math.sin(t*2.1)*.3,0,TAU);ctx.fill();
+ for(let i=0;i<6;i++){let a=i*TAU/6+t*.17,d=r*1.3+Math.sin(t*1.5+i)*r*.12;ctx.beginPath();ctx.arc(Math.cos(a)*d,Math.sin(a)*d,.9,0,TAU);ctx.fill()}
+ ctx.restore()
+}
+function gift(x,y,w,color){
+ ctx.save();ctx.translate(x,y);ctx.shadowColor='#ffdcf04f';ctx.shadowBlur=10;ctx.fillStyle=color;ctx.fillRect(-w*.45,-w*.4,w*.9,w*.75);ctx.fillStyle='#6d4d91';ctx.beginPath();ctx.moveTo(w*.45,-w*.4);ctx.lineTo(w*.6,-w*.52);ctx.lineTo(w*.6,w*.20);ctx.lineTo(w*.45,w*.35);ctx.fill();ctx.fillStyle='#f7e1ff';ctx.fillRect(-w*.09,-w*.4,w*.16,w*.76);ctx.fillRect(-w*.45,-w*.10,w*.9,w*.13);
+ ctx.beginPath();ctx.strokeStyle='#fffcff';ctx.lineWidth=Math.max(1,w*.08);ctx.ellipse(-w*.16,-w*.48,w*.13,w*.08,-.25,0,TAU);ctx.ellipse(w*.11,-w*.48,w*.13,w*.08,.25,0,TAU);ctx.stroke();ctx.restore()
+}
+function photosAndGifts(t){
+ for(let p of gifts){gift(cx+p.x*scale,cy+p.y*scale,scale*p.s,p.color)}
+ const n=Math.min(photos.length,8);
+ for(let i=0;i<n;i++){const im=photos[i];if(!im.complete||!im.naturalWidth)continue;let th=t*.16+i*TAU/n,x=cx+Math.cos(th)*scale*(1.30+spread*.3),y=cy+Math.sin(th*1.3)*scale*.73,s=Math.max(32,scale*.26);
+ ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(th)*.11);ctx.shadowColor='#ffc8e6';ctx.shadowBlur=13;ctx.fillStyle='#fff5f6';ctx.fillRect(-s/2-4,-s/2-4,s+8,s+13);ctx.shadowBlur=0;let q=Math.min(im.width,im.height);
+ ctx.drawImage(im,(im.width-q)/2,(im.height-q)/2,q,q,-s/2,-s/2,s,s);ctx.restore()}
+}
+function snowStars(t,dt){
+ for(let p of twinkles){ctx.globalAlpha=.25+.5*Math.sin(t*.7+p.p)**2;ctx.fillStyle='#fff4fd';ctx.fillRect(p.x*W,p.y*H,p.r,p.r)}
+ for(let p of snow){p.y=(p.y+dt*p.speed)%1;ctx.globalAlpha=.23+.22*Math.sin(t+p.phase)**2;ctx.fillStyle='#f7edff';ctx.beginPath();ctx.arc((p.x+.01*Math.sin(t*.4+p.phase))*W,p.y*H,p.r,0,TAU);ctx.fill()}
+ ctx.globalAlpha=1
+}
+let down=null;
+function change(v){target=v}
+c.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};c.setPointerCapture(e.pointerId)});
+c.addEventListener('pointermove',e=>{if(down){offset+=(e.clientX-down.x)*.012;down.x=e.clientX}});
+c.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.sx,e.clientY-down.sy)<12){if(target>0.5&&photos.length)showPhoto();else change(1-target)}down=null});
+c.addEventListener('pointercancel',()=>down=null);
+function frame(ms){
+ requestAnimationFrame(frame);if(document.hidden||ms-lastFrame<(mobile?22:14))return;
+ let dt=Math.min(.1,(ms-lastFrame)/1000||.02);lastFrame=ms;let t=ms/1000,elapsed=Math.max(0,(ms-startTime)/1000);
+ if(!down)angle+=dt*.14;spread+=(target-spread)*Math.min(1,dt*2.9);
+ if(ms-lastBg>170){drawBackground(t);lastBg=ms}
+ ctx.clearRect(0,0,W,H);snowStars(t,dt);paintParticles(t,elapsed);ribbon(t,elapsed);topper(t,elapsed);photosAndGifts(t)
+}
+resize();setupGPU();requestAnimationFrame(frame);
 
 let photos=[],photoIndex=-1,albumData=[];
 function showPhoto(){if(!photos.length){$('status').textContent='先添加你想展示的照片（仅保存在当前设备）';return}photoIndex=(photoIndex+1)%photos.length;$('photoLarge').src=photos[photoIndex].src;$('photoModal').hidden=false}
@@ -29,60 +205,6 @@ $('exportAlbum').onclick=async()=>{if(!albumData.length)return;const file=new Fi
 $('albumInput').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(f.size>8*1024*1024)throw Error('照片包过大');let a=JSON.parse(await f.text());if(a.format!=='aurora-christmas-album-v1'||!Array.isArray(a.photos)||a.photos.length>8||!a.photos.every(x=>typeof x==='string'&&x.startsWith('data:image/jpeg;base64,')&&/^[A-Za-z0-9+/=]+$/.test(x.slice(23))))throw Error('不是有效的圣诞照片包');setAlbum(a.photos);$('albumDialog').close()}catch(err){alert('导入失败：'+err.message)}finally{e.target.value=''}};
 
 $('photoInput').onchange=async e=>{let out=[];for(let file of Array.from(e.target.files).slice(0,8)){try{let bitmap=await createImageBitmap(file),s=Math.min(1,640/Math.max(bitmap.width,bitmap.height)),cv=document.createElement('canvas');cv.width=Math.max(1,bitmap.width*s);cv.height=Math.max(1,bitmap.height*s);cv.getContext('2d').drawImage(bitmap,0,0,cv.width,cv.height);out.push(cv.toDataURL('image/jpeg',.72));bitmap.close()}catch{}}if(out.length){setAlbum(out)}e.target.value=''};
-const stars=Array.from({length:260},()=>({x:Math.random(),y:Math.random()*.7,r:rand(.2,1.3),p:rand(0,TAU)}));
-
-
-const giftColors=[
- ['#9d2442','#64172d','#d44763','#e9c779'],
- ['#126d61','#08463e','#2b9d82','#ffe6aa'],
- ['#b18a3b','#6f4d1c','#d5b46d','#fff0c7'],
- ['#204a81','#102e51','#4774b1','#e8d3a0']
-];
-const gifts=Array.from({length:8},(_,i)=>{
- const a=1.7+i*TAU/8, r=.29+(i%3)*.19;
- return {a,r,scale:.085+(i%4)*.012,kind:i%4}
-});
-function gift(x,y,s,type){
- const p=giftColors[type],w=Math.max(13,s),h=w*.90;
- ctx.save();ctx.translate(x,y);ctx.shadowColor='#0009';ctx.shadowBlur=4;ctx.shadowOffsetY=2;
- ctx.fillStyle=p[0];ctx.fillRect(-w*.48,-h*.39,w*.78,h*.78);
- ctx.fillStyle=p[1];ctx.beginPath();ctx.moveTo(w*.30,-h*.39);ctx.lineTo(w*.53,-h*.55);ctx.lineTo(w*.53,h*.25);ctx.lineTo(w*.30,h*.39);ctx.closePath();ctx.fill();
- ctx.fillStyle=p[2];ctx.beginPath();ctx.moveTo(-w*.48,-h*.39);ctx.lineTo(-w*.26,-h*.53);ctx.lineTo(w*.53,-h*.55);ctx.lineTo(w*.30,-h*.39);ctx.closePath();ctx.fill();
- ctx.shadowBlur=0;ctx.shadowOffsetY=0;
- const g=ctx.createLinearGradient(-w*.16,0,w*.03,0);g.addColorStop(0,'#b48743');g.addColorStop(.55,p[3]);g.addColorStop(1,'#fff2cb');
- ctx.fillStyle=g;ctx.fillRect(-w*.16,-h*.39,w*.14,h*.78);ctx.fillRect(-w*.48,-h*.03,w*.78,h*.15);
- ctx.strokeStyle=p[3];ctx.lineWidth=Math.max(1,w*.065);ctx.beginPath();ctx.ellipse(-w*.19,-h*.43,w*.12,h*.085,-.28,0,TAU);ctx.ellipse(-w*.02,-h*.43,w*.12,h*.085,.28,0,TAU);ctx.stroke();
- ctx.fillStyle='#fff2c0';ctx.beginPath();ctx.arc(-w*.095,-h*.43,w*.05,0,TAU);ctx.fill();
- ctx.restore();
-}
-function landscape(t){const ctx=lc;let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#020611');g.addColorStop(.5,'#09192c');g.addColorStop(.78,'#153345');g.addColorStop(1,'#06121d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-for(let p of stars){ctx.globalAlpha=.25+.45*Math.sin(t*.4+p.p)**2;ctx.fillStyle='#e5f1ff';ctx.fillRect(p.x*W,p.y*H,p.r,p.r)}ctx.globalAlpha=1;
-for(let b=0;b<3;b++){let base=H*(.18+b*.08),amp=H*(.05+b*.012),rgb=['38,246,177','31,157,232','115,111,219'][b],phase=b*2.1;let wave=x=>base+amp*Math.sin(x/W*7.3+t*.13+phase)+amp*.55*Math.sin(x/W*14.5-t*.08+phase);
-for(let x=0;x<W;x+=4){let y=wave(x),hh=H*(.075+.055*Math.sin(x/W*11+phase)**2),gr=ctx.createLinearGradient(x,y-hh,x,y+4);gr.addColorStop(0,'rgba('+rgb+',0)');gr.addColorStop(.68,'rgba('+rgb+',.055)');gr.addColorStop(.92,'rgba('+rgb+',.19)');gr.addColorStop(1,'rgba('+rgb+',0)');ctx.fillStyle=gr;ctx.fillRect(x,y-hh,5,hh+4)}
-for(let k=0;k<5;k++){ctx.beginPath();for(let x=0;x<W+5;x+=5){let y=wave(x);x===0?ctx.moveTo(x,y):ctx.lineTo(x,y)}ctx.strokeStyle='rgba('+rgb+','+[.028,.04,.06,.12,.28][k]+')';ctx.lineWidth=[30,18,10,4,1.25][k];ctx.stroke()}}
-let horizon=H*.74;for(let l=0;l<3;l++){let base=horizon+l*H*.024,step=W/(7+l*2),fill=['#294b63','#18394e','#0c2638'][l];for(let n=-1;n<10+l*2;n++){let x=n*step,peak=base-H*(.06+.10*Math.pow(Math.sin(n*2.51+l*3),2)),px=x+step*(.35+.25*Math.sin(n*2));ctx.fillStyle=fill;ctx.beginPath();ctx.moveTo(x,base);ctx.lineTo(px,peak);ctx.lineTo(x+step*1.15,base);ctx.lineTo(x+step*1.15,H);ctx.lineTo(x,H);ctx.fill();if(l===0){let d=(base-peak)*.31;ctx.fillStyle='#b8d8e483';ctx.beginPath();ctx.moveTo(px,peak);ctx.lineTo(px+(x+step*1.15-px)*.31,peak+d);ctx.lineTo(px+step*.06,peak+d*.76);ctx.lineTo(px-step*.04,peak+d*1.14);ctx.lineTo(px-(px-x)*.31,peak+d);ctx.closePath();ctx.fill();}}}
-for(let n=0;n<100;n++){let x=W*n/99,s=H*(.01+.023*Math.sin(n*4.17)**2),y=H*.786;ctx.fillStyle=n%3?'#081d2c':'#113145';for(let j=0;j<3;j++){ctx.beginPath();ctx.moveTo(x,y-s+j*s*.25);ctx.lineTo(x-s*(.2+j*.045),y-s*.46+j*s*.22);ctx.lineTo(x+s*(.2+j*.045),y-s*.46+j*s*.22);ctx.fill()}}
-let floor=ctx.createLinearGradient(0,H*.785,0,H);floor.addColorStop(0,'#123647');floor.addColorStop(1,'#050b16');ctx.fillStyle=floor;ctx.fillRect(0,H*.785,W,H*.215);let shine=ctx.createRadialGradient(cx,H*.80,0,cx,H*.80,scale*1.7);shine.addColorStop(0,'#d1a8672b');shine.addColorStop(1,'#d1a86700');ctx.save();ctx.translate(cx,H*.8);ctx.scale(1,.24);ctx.translate(-cx,-H*.8);ctx.fillStyle=shine;ctx.fillRect(cx-scale*2,H*.8-scale*2,scale*4,scale*4);ctx.restore();
-}
-function ornaments(a,t){for(let p of gifts){let x=cx+Math.cos(p.a+a*.22)*scale*p.r,y=cy+scale*(.89+Math.sin(p.a)*.035);gift(x,y,scale*p.scale,p.kind)}for(let i=0;i<photos.length;i++){let a0=i*TAU/Math.max(photos.length,1)+a*.65,x=cx+Math.cos(a0)*scale*(1.1+spread*.55),y=cy+Math.sin(a0*1.7)*scale*.65,s=Math.max(28,scale*.22);ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(a0)*.15);ctx.shadowColor='#ffd88e';ctx.shadowBlur=12;ctx.fillStyle='#fff1d4';ctx.fillRect(-s/2-3,-s/2-3,s+6,s+10);ctx.shadowBlur=0;let im=photos[i],q=Math.min(im.width,im.height);ctx.drawImage(im,(im.width-q)/2,(im.height-q)/2,q,q,-s/2,-s/2,s,s);ctx.restore()}}
-
-let gl=null,prog=null,uniforms={},gpuReady=false;
-function initGPU(){try{gl=gpu.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'low-power'});if(!gl)return;
-const vs='attribute vec3 pos;attribute vec3 scat;attribute vec3 color;attribute vec3 info;uniform vec2 viewport;uniform vec2 center;uniform float sizeScale,angle,spread,time,pixel;varying vec3 vColor;varying float vKind,vTw;void main(){vec3 p=mix(pos,scat,spread);float ca=cos(angle),sa=sin(angle);float x=p.x*ca-p.z*sa,z=p.x*sa+p.z*ca;float pr=3.9/(3.9-z);vec2 xy=center+vec2(x,p.y)*sizeScale*pr;gl_Position=vec4(xy/viewport*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);vKind=info.y;vColor=color;vTw=(.75+.25*(sin(time*2.5+info.z)*sin(time*2.5+info.z)))*(.72+.28*clamp((z+1.)*.5,0.,1.));gl_PointSize=clamp(info.x*pr*pixel*(vKind<.5?2.8:5.8)*max(.75,sizeScale/155.),1.,64.);}';
-const fs='precision mediump float;varying vec3 vColor;varying float vKind,vTw;void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q);if(r>1.)discard;float core=1.-smoothstep(.04,.28,r);float haze=exp(-r*r*5.8)*(1.-smoothstep(.8,1.,r));float rays=max((1.-smoothstep(.02,.13,abs(q.x)))*(1.-smoothstep(.25,.94,abs(q.y))),(1.-smoothstep(.02,.13,abs(q.y)))*(1.-smoothstep(.25,.94,abs(q.x))));float a;vec3 c=vColor;if(vKind<.5){a=min(1.,(core*.94+haze*.24)*vTw*1.08);c=mix(c,vec3(1.,.99,.89),core*.28);}else if(vKind<1.5){a=min(1.,(core*.99+haze*.21+rays*.23)*vTw*1.1);c=mix(c,vec3(1.,.99,.91),core*.57);}else{float ball=1.-smoothstep(.33,.52,r);float light=clamp(1.-length(q+vec2(.18,.2))*1.95,0.,1.);a=min(1.,(ball*.93+haze*.17+rays*.09)*vTw*1.06);c=mix(c,vec3(1.,.99,.94),light*.53);}gl_FragColor=vec4(c*a,a);}';
-function shader(type,src){let sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh}prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
-let data=new Float32Array(particles.length*12);particles.forEach((p,i)=>{let col=parseInt(p.col.slice(1),16);data.set([p.x,p.y,p.z,p.sx,p.sy,p.sz3,((col>>16)&255)/255,((col>>8)&255)/255,(col&255)/255,p.sz,p.kind,p.phase],i*12)});let buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);['pos','scat','color','info'].forEach((name,i)=>{let a=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,3,gl.FLOAT,false,48,i*12)});['viewport','center','sizeScale','angle','spread','time','pixel'].forEach(n=>uniforms[n]=gl.getUniformLocation(prog,n));gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);gpuReady=true;}catch(e){console.warn('WebGL fallback',e);gpuReady=false;}}
-initGPU();gpu.addEventListener('webglcontextlost',e=>{e.preventDefault();gpuReady=false;gpu.style.visibility='hidden'});gpu.addEventListener('webglcontextrestored',()=>{initGPU();gpu.style.visibility='visible'});
-function drawParticles(a,t){if(gpuReady){gl.viewport(0,0,gpu.width,gpu.height);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(prog);gl.uniform2f(uniforms.viewport,W,H);gl.uniform2f(uniforms.center,cx,cy);gl.uniform1f(uniforms.sizeScale,scale);gl.uniform1f(uniforms.angle,a);gl.uniform1f(uniforms.spread,spread);gl.uniform1f(uniforms.time,t);gl.uniform1f(uniforms.pixel,D);gl.drawArrays(gl.POINTS,0,particles.length);return}let co=Math.cos(a),si=Math.sin(a);for(let p of particles){if(p.kind===0&&p.phase>1.1)continue;let x=p.x+(p.sx-p.x)*spread,y=p.y+(p.sy-p.y)*spread,z=p.z+(p.sz3-p.z)*spread,zz=x*si+z*co,pr=3.9/(3.9-zz),xx=cx+(x*co-z*si)*scale*pr,yy=cy+y*scale*pr,r=p.sz*pr;ctx.globalAlpha=p.kind===0?.65:.85;ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(xx,yy,r,0,TAU);ctx.fill()}ctx.globalAlpha=1}
-
-let angle=0,offset=0,spread=0,target=0,last=0,lastLand=-1000,lastFrame=0;
-function change(v){target=v}
-let down=null;c.onpointerdown=e=>{down={x:e.clientX,y:e.clientY,start:e.clientX,sy:e.clientY};c.setPointerCapture(e.pointerId)};c.onpointermove=e=>{if(down){offset+=(e.clientX-down.x)*.012;down.x=e.clientX}};c.onpointerup=e=>{if(down&&Math.hypot(e.clientX-down.start,e.clientY-down.sy)<12){if(photos.length&&target===1)showPhoto();else change(1-target)}down=null};c.onpointercancel=()=>down=null;
-function frame(ms){requestAnimationFrame(frame);if(document.hidden||ms-lastFrame<(W<700?32:24))return;let dt=Math.min(.10,(ms-lastFrame)/1000||.033);lastFrame=ms;last=ms;let t=ms/1000;angle+=dt*.28;spread+=(target-spread)*Math.min(1,dt*3.1);ctx.clearRect(0,0,W,H);if(landDirty){landscape(t);lastLand=ms;landDirty=false;}
-for(let s of snow){s.y=(s.y+dt*s.v)%1;ctx.globalAlpha=.2+.2*Math.sin(t+s.p);ctx.fillStyle='#ffe9b2';ctx.beginPath();ctx.arc(((s.x+.013*Math.sin(t*.4+s.p)+1)%1)*W,s.y*H,s.s,0,TAU);ctx.fill()}ctx.globalAlpha=1;
-let halo=ctx.createRadialGradient(cx,cy+scale*.8,0,cx,cy+scale*.8,scale*1.1);halo.addColorStop(0,'#d48a1625');halo.addColorStop(1,'#d48a1600');ctx.fillStyle=halo;ctx.save();ctx.translate(cx,cy+scale*.8);ctx.scale(1,.22);ctx.translate(-cx,-cy-scale*.8);ctx.fillRect(cx-scale*1.2,cy-scale*.4,scale*2.4,scale*2.4);ctx.restore();
-let a=angle+offset;drawParticles(a,t);
-ornaments(a,t);let yy=cy-scale*1.08,rr=scale*.105;ctx.save();ctx.globalAlpha=1-spread*.85;let g=ctx.createRadialGradient(cx,yy,0,cx,yy,rr*4);g.addColorStop(0,'#ffd45899');g.addColorStop(.3,'#ffb42944');g.addColorStop(1,'#ffb42900');ctx.fillStyle=g;ctx.fillRect(cx-rr*4,yy-rr*4,rr*8,rr*8);ctx.shadowColor='#ffcd3e';ctx.shadowBlur=24;star(cx,yy,rr,'#fff2a6',1);ctx.shadowBlur=0;ctx.strokeStyle='#ffe4a596';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx-rr*2.2,yy);ctx.lineTo(cx+rr*2.2,yy);ctx.moveTo(cx,yy-rr*2.2);ctx.lineTo(cx,yy+rr*2.2);ctx.stroke();ctx.restore();}requestAnimationFrame(frame);
 
 /* Gentle original bell-and-piano-style winter melody; no external audio file. */
 let musicCtx=null,musicOn=false,musicTimer=null,musicIndex=0;
@@ -96,6 +218,7 @@ $('music').onclick=()=>{if(musicOn)stopMusic();else startMusic()};
 c.addEventListener('pointerdown',()=>{if(!musicOn)startMusic()},{passive:true});
 addEventListener('pagehide',()=>{if(musicOn)stopMusic()});
 
+
 let cameraPending=false,camError=false,stream=null,landmarker=null,running=false,token=0,lastVideo=-1,previous='',stable=0,pinchLock=false,handCounter=0;
 
 const say=s=>{if($('status').textContent!==s)$('status').textContent=s};
@@ -103,7 +226,8 @@ function deadline(p,ms,label){return Promise.race([p,new Promise((_,reject)=>set
 function stopCam(){token++;running=false;stream?.getTracks().forEach(t=>t.stop());stream=null;$('video').srcObject=null}
 async function initModel(){let errors=[];for(let base of ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21','https://unpkg.com/@mediapipe/tasks-vision@0.10.21']){try{let mod=await deadline(import(base+'/vision_bundle.mjs'),15000,'识别库下载超时');let files=await deadline(mod.FilesetResolver.forVisionTasks(base+'/wasm'),15000,'识别引擎下载超时');let model=await deadline(mod.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.45,minHandPresenceConfidence:.45,minTrackingConfidence:.45}),20000,'手势模型下载超时');return model}catch(e){errors.push(e.message)}}throw new Error(errors.join(' / '))}
 function interpret(p){if(!p){previous='';stable=0;pinchLock=false;say('摄像头已开启 · 伸出手掌即可操控');return}const dist=(i,j)=>Math.hypot((p[i].x-p[j].x)*320,(p[i].y-p[j].y)*240),palm=Math.max(15,dist(0,9));
-let n=[8,12,16,20].filter(i=>dist(i,0)>dist(i-2,0)*1.10).length,pinch=dist(4,8)/palm<.32&&n>=1,g=pinch?'捏合':n>=3?'张开':n<=1?'握拳':'移动';if(g===previous)stable++;else{previous=g;stable=1}say('已识别：'+g+' · '+(g==='张开'?'散开':g==='握拳'?'聚合':g==='捏合'?'查看照片':'左右移动旋转'));if(stable>=2){if(g==='张开'){change(1);if(stable===2)$('photoModal').hidden=true}if(g==='握拳'){change(0);if(stable===2)$('photoModal').hidden=true}if(g==='捏合'&&!pinchLock){pinchLock=true;showPhoto()}if(g!=='捏合')pinchLock=false}offset+=((.5-p[9].x)*5-offset)*.16}
-async function startCam(){if(stream||running||cameraPending)return;cameraPending=true;camError=false;if(!isSecureContext||!navigator.mediaDevices?.getUserMedia){cameraPending=false;camError=true;say('此浏览器不支持摄像头，轻触此处重试或用 Chrome 打开');return}let id=++token;say('请允许摄像头权限…');try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:256},height:{ideal:192}},audio:false});if(id!==token){st.getTracks().forEach(t=>t.stop());return}stream=st;let v=$('video');v.srcObject=stream;await v.play();say('摄像头已开启 · 正在下载识别模型…');if(!landmarker)landmarker=await initModel();if(id!==token)return;running=true;cameraPending=false;lastVideo=-1;say('手势模型就绪 · 请伸出手掌');let last=0;function scan(now){if(!running||id!==token)return;if(document.hidden){requestAnimationFrame(scan);return}try{if(now-last>210&&v.readyState>=2&&v.currentTime!==lastVideo){last=now;lastVideo=v.currentTime;let r=landmarker.detectForVideo(v,now);interpret(r.landmarks?.[0])}}catch(e){stopCam();say('识别失败：'+e.message.slice(0,100)+' · 可触屏');return}requestAnimationFrame(scan)}requestAnimationFrame(scan)}catch(e){cameraPending=false;if(id!==token)return;stopCam();camError=true;let reason=e.name==='NotAllowedError'?'请在 Chrome 网站设置中允许摄像头':e.name==='NotFoundError'?'没有找到摄像头':e.message;say('手势未开启 · '+String(reason).slice(0,95)+' · 点此重试')}};
-$('status').addEventListener('click',()=>{if(!running)startCam()});c.addEventListener('pointerdown',()=>{if(camError&&!running)startCam()},{passive:true});$('music').addEventListener('click',()=>{if(camError&&!running)startCam()});startCam();addEventListener('pageshow',e=>{if(e.persisted)startCam()});addEventListener('pagehide',stopCam);
+let n=[8,12,16,20].filter(i=>dist(i,0)>dist(i-2,0)*1.08).length,pinch=dist(4,8)/palm<.32&&n>=1,g=pinch?'捏合':n>=3?'张开':n<=1?'握拳':'移动';if(g===previous)stable++;else{previous=g;stable=1}say('已识别：'+g+' · '+(g==='张开'?'散开':g==='握拳'?'聚合':g==='捏合'?'查看照片':'左右移动旋转'));if(stable>=2){if(g==='张开'){change(1);if(stable===2)$('photoModal').hidden=true}if(g==='握拳'){change(0);if(stable===2)$('photoModal').hidden=true}if(g==='捏合'&&!pinchLock){pinchLock=true;showPhoto()}if(g!=='捏合')pinchLock=false}offset+=((.5-p[9].x)*3.2-offset)*.11}
+async function startCam(){if(stream||running||cameraPending)return;cameraPending=true;camError=false;if(!isSecureContext||!navigator.mediaDevices?.getUserMedia){cameraPending=false;camError=true;say('此浏览器不支持摄像头，轻触此处重试或用 Chrome 打开');return}let id=++token;say('请允许摄像头权限…');try{let st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:256},height:{ideal:192}},audio:false});if(id!==token){st.getTracks().forEach(t=>t.stop());return}stream=st;let v=$('video');v.srcObject=stream;await v.play();say('摄像头已开启 · 正在下载识别模型…');if(!landmarker)landmarker=await initModel();if(id!==token)return;running=true;cameraPending=false;lastVideo=-1;say('手势模型就绪 · 请伸出手掌');let last=0;function scan(now){if(!running||id!==token)return;if(document.hidden){requestAnimationFrame(scan);return}try{if(now-last>165&&v.readyState>=2&&v.currentTime!==lastVideo){last=now;lastVideo=v.currentTime;let r=landmarker.detectForVideo(v,now);interpret(r.landmarks?.[0])}}catch(e){stopCam();say('识别失败：'+e.message.slice(0,100)+' · 可触屏');return}requestAnimationFrame(scan)}requestAnimationFrame(scan)}catch(e){cameraPending=false;if(id!==token)return;stopCam();camError=true;let reason=e.name==='NotAllowedError'?'请在 Chrome 网站设置中允许摄像头':e.name==='NotFoundError'?'没有找到摄像头':e.message;say('手势未开启 · '+String(reason).slice(0,95)+' · 点此重试')}};
+$('status').addEventListener('click',()=>{if(!running)startCam()});c.addEventListener('pointerdown',()=>{if(camError&&!running)startCam()},{passive:true});$('music').addEventListener('click',()=>{if(camError&&!running)startCam()});startCam();addEventListener('visibilitychange',()=>{if(!document.hidden&&!running&&!cameraPending)startCam()});addEventListener('pageshow',e=>{if(e.persisted)startCam()});addEventListener('pagehide',stopCam);
+
 </script></body></html>
