@@ -126,9 +126,9 @@ export function createScene(canvas){
    needleData.push({p:new T.Vector3(Math.cos(a)*r,10.9-h*21.2,Math.sin(a)*r),q,len,w,...cloudPoint(.06,.95,.6)});
    needles.setColorAt(i,new T.Color([0x12452c,0x25673c,0x367c44,0x1c5733,0x4f8746][i%5]));
  }
- let needleSpread=-1;
+ let needleSpread=-1,needleTime=-1;
  function updateNeedles(){
-  if(spread<.02&&Math.abs(needleSpread-spread)<.009)return;needleSpread=spread;
+  if(Math.abs(needleSpread-spread)<.009&&(spread<.02||t-needleTime<.12))return;needleSpread=spread;needleTime=t;
   const scale=1-.95*spread;
   for(let i=0;i<needleN;i++){const n=needleData[i];nd.position.copy(n.p).lerp(driftPoint(direction,n),spread);nd.quaternion.copy(n.q);nd.scale.set(n.w*scale,n.len*scale,n.w*scale);nd.updateMatrix();needles.setMatrixAt(i,nd.matrix);}
   needles.instanceMatrix.needsUpdate=true;
