@@ -14,9 +14,9 @@ function sprite(core, halo) {
   const context = canvas.getContext('2d');
   const glow = context.createRadialGradient(24, 24, 0, 24, 24, 24);
   glow.addColorStop(0, core);
-  glow.addColorStop(.15, core);
-  glow.addColorStop(.29, `rgba(${halo}, .56)`);
-  glow.addColorStop(.62, `rgba(${halo}, .13)`);
+  glow.addColorStop(.10, '#ffffff');
+  glow.addColorStop(.29, `rgba(${halo}, .76)`);
+  glow.addColorStop(.62, `rgba(${halo}, .23)`);
   glow.addColorStop(1, `rgba(${halo}, 0)`);
   context.fillStyle = glow;
   context.fillRect(0, 0, 48, 48);
@@ -40,17 +40,17 @@ function createPoints() {
   const points = [];
   function add(x, y, z, color, size, alpha) {
     const angle = random() * TAU;
-    const radius = Math.sqrt(random()) * (.34 + .66 * random());
+    const radius = Math.sqrt(random());
     points.push({
       x, y, z, color, size, alpha,
-      scatterX: Math.cos(angle) * radius,
-      scatterY: Math.sin(angle) * radius,
+      scatterX: (random()*2-1)*.98,
+      scatterY: (random()*2-1)*.98,
       scatterDepth: random() - .5,
       phase: random() * TAU,
     });
   }
 
-  for (let i = 0; i < 5700; i++) {
+  for (let i = 0; i < 11600; i++) {
     const level = random() ** .69;
     const angle = random() * TAU;
     const branch = branchRadius(level);
@@ -67,8 +67,8 @@ function createPoints() {
     );
   }
 
-  for (let i = 0; i < 1120; i++) {
-    const level = i / 1120 * .98 + .02;
+  for (let i = 0; i < 1900; i++) {
+    const level = i / 1900 * .98 + .02;
     const angle = level * TAU * 5.4;
     const radius = (.019 + .29 * level) * (1.01 + random() * .08);
     add(
@@ -81,22 +81,22 @@ function createPoints() {
     );
   }
 
-  for (let i = 0; i < 138; i++) {
+  for (let i = 0; i < 380; i++) {
     const level = .11 + .87 * random() ** .68;
     const angle = random() * TAU;
     const radius = branchRadius(level) * (1 + random() * .13);
     add(Math.cos(angle) * radius, level, Math.sin(angle) * radius, i % 5 < 2 ? 3 : i % 5 === 2 ? 4 : 5, 4.4 + random() * 4.5, .83);
   }
 
-  const snow = Array.from({ length: 175 }, () => ({
+  const snow = Array.from({ length: 420 }, () => ({
     x: random(), y: random(), phase: random() * TAU, speed: 3 + random() * 13, size: .45 + random() ** 3 * 2.3,
   }));
 
-  const gifts = Array.from({ length: 20 }, (_, i) => ({
-    angle: (i / 20 + random() * .038) * TAU,
+  const gifts = Array.from({ length: 48 }, (_, i) => ({
+    angle: (i / 48 + random() * .038) * TAU,
     radius: .13 + random() * .19,
-    size: 8 + random() * 19,
-    color: ['#873e3c', '#98703a', '#37695b', '#9a4d42'][i % 4],
+    size: 12 + random() * 24,
+    color: ['#dc3244', '#dca52c', '#159879', '#b92860'][i % 4],
   }));
 
   return { points, snow, gifts };
@@ -124,16 +124,9 @@ export function createScene(canvas, { letter, gesturePanel }) {
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     context.setTransform(density, 0, 0, density, 0, 0);
-    centerX = width * (mobile ? .5 : .675);
-    if (mobile) {
-      const stageTop = canvas.getBoundingClientRect().top;
-      treeTop = letter.getBoundingClientRect().bottom - stageTop + 28;
-      const panelTop = gesturePanel.getBoundingClientRect().top - stageTop;
-      treeHeight = Math.min(height * .48, width * 1.05, Math.max(135, panelTop - treeTop - 15));
-    } else {
-      treeHeight = Math.min(height * .615, width * .48, height - 203);
-      treeTop = height * .465 - treeHeight * .46;
-    }
+    centerX = width * .5;
+    treeHeight = Math.min(height * (mobile ? .61 : .70), width * 1.14);
+    treeTop = (height - treeHeight) * .45;
     needsRender = true;
   }
 
@@ -172,18 +165,19 @@ export function createScene(canvas, { letter, gesturePanel }) {
     }
   }
 
-  function renderGift(gift, baseY, alpha) {
+  function renderGift(gift, baseY, alpha, t=0) {
     const angle = gift.angle + rotation;
     const depth = Math.sin(angle) * gift.radius;
     const size = gift.size * treeHeight / 530 * (1 + depth * .5);
-    const x = centerX + Math.cos(angle) * treeHeight * gift.radius;
-    const y = baseY + depth * treeHeight * .19 + 1;
+    const x = centerX + Math.cos(angle) * treeHeight * gift.radius * (1-spread) + Math.sin(gift.angle*9.3+t*.23)*width*.46*spread;
+    const y = baseY + depth * treeHeight * .19 + 1 + (height*.5-baseY+Math.cos(gift.angle*7.1+t*.21)*height*.43)*spread;
     context.globalAlpha = alpha * (.71 + depth * .6);
-    context.fillStyle = gift.color;
+    context.drawImage(sprites[1],x-size*1.8,y-size*2.3,size*3.6,size*3.6);
+    const wrap=context.createLinearGradient(x-size/2,y-size,x+size/2,y);wrap.addColorStop(0,'#fff1b6');wrap.addColorStop(.18,gift.color);wrap.addColorStop(1,'#551b26');context.fillStyle=wrap;
     context.fillRect(x - size / 2, y - size * .72, size, size * .75);
-    context.fillStyle = '#10241e';
+    context.fillStyle = '#37222d';
     context.fillRect(x + size * .23, y - size * .69, size * .27, size * .72);
-    context.fillStyle = '#e6c18a';
+    context.fillStyle = '#ffe4a0';
     context.fillRect(x - size * .54, y - size * .74, size * 1.08, Math.max(1, size * .17));
     context.fillRect(x - size * .11, y - size * .8, size * .12, size * .81);
     context.beginPath();
@@ -238,9 +232,9 @@ export function createScene(canvas, { letter, gesturePanel }) {
     const cosine = Math.cos(rotation);
     const sine = Math.sin(rotation);
     const baseY = treeTop + treeHeight;
-    const spreadWidth = (mobile ? width * .56 : Math.min(width * .39, height * .67));
-    const spreadHeight = height * (mobile ? .29 : .52);
-    const spreadCenterY = mobile ? treeTop + treeHeight * .51 : height * .45;
+    const spreadWidth = width * .51;
+    const spreadHeight = height * .52;
+    const spreadCenterY = height * .5;
     const groundAlpha = Math.max(0, 1 - spread * 2.2);
     const starAlpha = Math.max(0, 1 - spread * 2.6);
     context.clearRect(0, 0, width, height);
@@ -260,6 +254,7 @@ export function createScene(canvas, { letter, gesturePanel }) {
       }
     }
 
+    context.globalCompositeOperation = 'lighter';
     for (const point of points) {
       const depth = point.x * sine + point.z * cosine;
       const cameraX = (point.x * cosine - point.z * sine) * (1 + depth * .31);
@@ -270,16 +265,15 @@ export function createScene(canvas, { letter, gesturePanel }) {
       const cloudY = spreadCenterY + point.scatterY * spreadHeight + Math.cos(drift) * 15;
       const x = treeX + (cloudX - treeX) * spread;
       const y = treeY + (cloudY - treeY) * spread;
-      const size = Math.max(1.1, point.size * treeHeight / 505) * (1 + depth * .65 + spread * .24);
-      const glimmer = .79 + .21 * Math.sin(time * 2.7 + point.phase);
-      context.globalAlpha = point.alpha * glimmer * (spread ? 1 - spread * .16 : .87 + depth * .4);
+      const size = Math.max(.7, point.size * treeHeight / 600) * (1 + depth * .65 + spread * .24);
+      const glimmer = .52 + .48 * Math.pow(.5+.5*Math.sin(time*3.2+point.phase),2);
+      context.globalAlpha = Math.min(1,point.alpha * glimmer * (1.25 + depth * .5));
       context.drawImage(sprites[point.color], x - size * 2, y - size * 2, size * 4, size * 4);
     }
 
-    if (groundAlpha > 0) {
-      for (const gift of gifts) {
-        if (Math.sin(gift.angle + rotation) >= 0) renderGift(gift, baseY, groundAlpha);
-      }
+    context.globalCompositeOperation = 'source-over';
+    for (const gift of gifts) {
+      if (spread>.02 || Math.sin(gift.angle + rotation)>=0) renderGift(gift,baseY,Math.max(groundAlpha,spread),time);
     }
     if (starAlpha > 0) drawStar(time, starAlpha);
     context.globalAlpha = 1;
@@ -304,6 +298,7 @@ export function createScene(canvas, { letter, gesturePanel }) {
   resize();
   requestAnimationFrame(render);
   return {
+    rotateBy(delta) { rotation += delta; needsRender = true; },
     setScattered(value) {
       target = Number(value);
       needsRender = true;
