@@ -1,5 +1,6 @@
 const VERSION='0.10.3';
 const sources=[
+ {js:new URL('./vendor/vision_bundle.mjs',import.meta.url).href,wasm:new URL('./vendor/wasm',import.meta.url).href,model:new URL('./vendor/hand_landmarker.task',import.meta.url).href},
  {js:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/vision_bundle.mjs',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/wasm'},
  {js:'https://unpkg.com/@mediapipe/tasks-vision@'+VERSION+'/vision_bundle.mjs',wasm:'https://unpkg.com/@mediapipe/tasks-vision@'+VERSION+'/wasm'},
  {js:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/+esm',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/wasm'}
@@ -31,7 +32,7 @@ export async function createGestureDetector(preferCPU=false){
    const files=await timeout(FilesetResolver.forVisionTasks(source.wasm),12000);
    for(const delegate of (preferCPU?['CPU','GPU']:['GPU','CPU'])){
     try{
-     const detector=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath,delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.35});
+     const detector=await timeout(HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:source.model||modelAssetPath,delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.35}),22000);
      return {read(video,time){const h=detector.detectForVideo(video,time).landmarks?.[0];return {handVisible:!!h,gesture:classifyHand(h),x:h?1-h[9].x:null,y:h?h[9].y:null}},close(){detector.close()}};
     }catch(e){lastError=e;}
    }
