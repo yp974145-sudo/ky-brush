@@ -6,7 +6,7 @@ let scene;
 let canvas=byId('scene');
 const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
 try {
-  const {createScene}=await import('./scene3d.js?v=13');
+  const {createScene}=await import('./scene3d.js?v=14');
   scene=createScene(canvas);
   experience.dataset.renderer='webgl';
 } catch(error) {
@@ -363,8 +363,8 @@ async function startCamera(){
   if(token!==session||leaving||userStopped)return;
   toggleLabel(camera,true,'关闭摄像头','开启摄像头');
   status('摄像头已开启 · 加载手势模型');
-  const {createGestureDetector}=await import('./gestures.js?v=13');
-  const loaded=await createGestureDetector(preferCPU);
+  const {createGestureDetector}=await import('./gestures.js?v=14');
+  const loaded=await createGestureDetector(preferCPU,message=>{if(token===session&&!leaving&&!userStopped)status(message);});
   if(token!==session||leaving||userStopped){loaded.close();return;}
   detector=loaded;lastVideo=-1;lastTime=0;errors=0;cameraState('ready');status('手势已开启 · 请伸手');
   cancelAnimationFrame(detectionFrame);detectionFrame=requestAnimationFrame(trackHand);
