@@ -370,3 +370,30 @@ kbd { font: 10px system-ui, sans-serif; border: 1px solid var(--line); border-ra
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Immersive tree: keep video playing off-screen for recognition, never display a preview. */
+#camera-feed, #camera-feed[hidden] {
+  display:block !important; position:fixed !important; width:1px !important; height:1px !important;
+  left:0 !important; top:0 !important; opacity:0 !important; pointer-events:none !important;
+  margin:0 !important; clip-path:inset(50%); overflow:hidden;
+}
+.experience{height:100dvh;min-height:0}
+.landscape::after{background:linear-gradient(0deg,#030c19aa,transparent 32%,transparent 80%,#030c1933)}
+.masthead{inset:0 18px auto;height:48px;border:0}
+.brand{font-size:12px}.brand-mark{width:24px;height:24px;font-size:18px}
+.brand-en{font-size:6px}.utilities .icon-button{width:32px;height:32px}
+.letter{top:60px;left:18px;right:auto;max-width:none;text-align:left;transform:none}
+.eyebrow,.dedication{display:none}
+.letter h1{font-size:clamp(25px,3.6vw,52px);line-height:1.1;white-space:nowrap}
+.letter h1 em{display:inline}
+.actions{margin-top:7px;justify-content:flex-start}
+#toggle-scene{display:none}
+.actions #add-photos{height:27px;font-size:10px;padding-inline:9px;background:#0a1c2480}
+.gesture-panel{inset:auto 18px 17px auto;width:auto;max-width:calc(100% - 36px);margin:0;padding:7px 10px;border:0;background:#06172588;border-radius:30px;backdrop-filter:blur(5px)}
+.gesture-heading{grid-template-columns:1fr 24px;gap:7px}.gesture-icon,.gesture-heading h2,.gesture-legend{display:none}
+.gesture-heading p{margin:0;font-size:10px;color:#e1f9ea}.camera-button{width:24px;height:24px}
+.scene-footer{display:none}.notice{bottom:65px}
+.photo-dialog{border:2px solid #ffd79b;background:#151511;box-shadow:0 0 45px #ffcc7a99,0 0 120px #ffb95a55}
+.photo-dialog::backdrop{background:#05132126;backdrop-filter:none}
+.photo-card{box-shadow:0 0 20px #ffedb8bb,0 0 42px #ffc97255}
+@media(max-width:650px){.masthead{height:calc(48px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}.letter{top:calc(58px + env(safe-area-inset-top));left:18px}.gesture-panel{bottom:calc(15px + env(safe-area-inset-bottom));right:12px}}
