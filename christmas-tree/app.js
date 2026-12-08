@@ -6,7 +6,7 @@ let scene;
 let canvas=byId('scene');
 const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
 try {
-  const {createScene}=await import('./scene3d.js?v=9');
+  const {createScene}=await import('./scene3d.js?v=10');
   scene=createScene(canvas);
   experience.dataset.renderer='webgl';
 } catch(error) {
