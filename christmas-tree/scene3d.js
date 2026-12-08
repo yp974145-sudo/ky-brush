@@ -5,7 +5,7 @@ export function createScene(canvas){
  const T=THREE, mobile=matchMedia('(max-width:650px)').matches;
  const scene=new T.Scene(), renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:!mobile,powerPreference:'high-performance'});
  renderer.setClearColor(0x000000,0);renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.5:1.8));
- renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17;
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.23;
  const camera=new T.PerspectiveCamera(42,1,.1,180);camera.position.set(0,0,39);camera.lookAt(0,0,0);
  const root=new T.Group();scene.add(root);
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
@@ -16,7 +16,7 @@ export function createScene(canvas){
  }
  // Render directly: the scene-wide bloom was also blurring the backdrop, gifts and photographs.
  const rand=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
- const colors=[0xffdf9a,0xffb94d,0xfff8e2,0x91eab5,0x35a66a,0xed5264,0x77d5ff].map(c=>new T.Color(c));
+ const colors=[0xffe3a6,0xffc46a,0xfff8e2,0xa2f4b9,0x55bd79,0xed5264,0x77d5ff].map(c=>new T.Color(c));
  let spread=0,target=0,turn=0,targetTurn=0,last=0,t=0,photoFocus=-1,photos=[],photoVersion=0;
  let viewW=20,viewH=14;
  const uniforms={uSpread:{value:0},uTime:{value:0},uPixels:{value:1},uAspect:{value:1}};
@@ -24,8 +24,8 @@ export function createScene(canvas){
  for(let i=0;i<points;i++){
   const h=Math.pow(Math.random(),.78), a=rand(0,TAU), r=(.16+7.6*h)*(.86+.14*Math.cos(h*TAU*10))*Math.pow(Math.random(),.42);
   let x=Math.cos(a)*r,y=10.9-h*21.2,z=Math.sin(a)*r;
-  let q=Math.random();let color=colors[q<.39?4:q<.62?3:q<.76?0:q<.86?1:q<.92?2:q<.96?5:6];
-  if(i%9===0){const b=h*TAU*7.4+rand(-.12,.12),rr=.3+7.5*h;x=Math.cos(b)*rr;z=Math.sin(b)*rr;color=colors[i%18===0?0:2];}
+  let q=Math.random();let color=colors[q<.27?4:q<.48?3:q<.68?0:q<.83?1:q<.94?2:q<.97?5:6];
+  if(i%6===0){const b=h*TAU*7.4+rand(-.12,.12),rr=.3+7.5*h;x=Math.cos(b)*rr;z=Math.sin(b)*rr;color=colors[i%12===0?0:2];}
   tree.set([x,y,z],i*3);cloud.set([rand(-1,1),rand(-1,1),rand(-9,8)],i*3);tints.set([color.r,color.g,color.b],i*3);sizes[i]=rand(.55,1.2)+Math.pow(Math.random(),7)*2.4;phases[i]=rand(0,TAU);
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(tree,3));geo.setAttribute('aCloud',new T.BufferAttribute(cloud,3));geo.setAttribute('aTint',new T.BufferAttribute(tints,3));geo.setAttribute('aSize',new T.BufferAttribute(sizes,1));geo.setAttribute('aPhase',new T.BufferAttribute(phases,1));
@@ -34,17 +34,51 @@ export function createScene(canvas){
  void main(){vec3 c=vec3(aCloud.x*max(15.,16.*uAspect),aCloud.y*15.,aCloud.z);
  c.xy+=vec2(sin(uTime*.38+aPhase),cos(uTime*.31+aPhase))*.5;
  vec3 p=mix(position,c,uSpread);vec4 mv=modelViewMatrix*vec4(p,1.);
- gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*76./max(10.,-mv.z),1.,12.);
+ gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*103./max(10.,-mv.z),1.8,14.);
  vTint=aTint;vTwinkle=.67+.33*pow(.5+.5*sin(uTime*3.+aPhase),2.);
  }`,fragmentShader:`
  varying vec3 vTint;varying float vTwinkle;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
- float core=1.-smoothstep(.18,.54,r);float lamp=smoothstep(.30,.85,vTint.r);float halo=(1.-smoothstep(.32,1.,r))*(.10+.24*lamp);float a=(core*.91+halo)*vTwinkle;if(a<.028)discard;
- gl_FragColor=vec4(vTint*(1.14+core*(.67+.86*lamp)),a);
+ float core=1.-smoothstep(.22,.62,r);float lamp=smoothstep(.30,.85,vTint.r);float halo=(1.-smoothstep(.32,1.,r))*(.10+.24*lamp);float a=(core*.91+halo)*vTwinkle;if(a<.028)discard;
+ gl_FragColor=vec4(vTint*(1.23+core*(.82+1.04*lamp)),a);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }
  `});
  const sparkle=new T.Points(geo,mat);sparkle.frustumCulled=false;root.add(sparkle);
+ // Separate warm-white fairy lights, with individually bounded halos instead of scene-wide bloom.
+ const nLamps=mobile?1080:1800, lampTree=new Float32Array(nLamps*3),lampCloud=new Float32Array(nLamps*3),lampPhase=new Float32Array(nLamps),lampSize=new Float32Array(nLamps);
+ for(let i=0;i<nLamps;i++){
+  const h=.025+.965*(i/(nLamps-1)),angle=h*TAU*9+rand(-.17,.17);
+  const r=(.22+7.55*h)*(.96+.06*Math.cos(h*TAU*10))+rand(-.10,.10);
+  lampTree.set([Math.cos(angle)*r,10.9-h*21.2,Math.sin(angle)*r],i*3);
+  lampCloud.set([rand(-1,1),rand(-1,1),rand(-8,7)],i*3);
+  lampPhase[i]=rand(0,TAU);lampSize[i]=rand(.7,1.3)+(i%19===0?.85:0);
+ }
+ const lampGeo=new T.BufferGeometry();
+ lampGeo.setAttribute('position',new T.BufferAttribute(lampTree,3));
+ lampGeo.setAttribute('aCloud',new T.BufferAttribute(lampCloud,3));
+ lampGeo.setAttribute('aPhase',new T.BufferAttribute(lampPhase,1));
+ lampGeo.setAttribute('aSize',new T.BufferAttribute(lampSize,1));
+ const lampMat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.NormalBlending,toneMapped:false,vertexShader:`
+ attribute vec3 aCloud;attribute float aPhase,aSize;
+ uniform float uSpread,uTime,uPixels,uAspect;varying float vPulse;
+ void main(){vec3 c=vec3(aCloud.x*max(15.,16.*uAspect),aCloud.y*15.,aCloud.z);
+ c.xy+=vec2(sin(uTime*.38+aPhase),cos(uTime*.31+aPhase))*.45;
+ vec4 mv=modelViewMatrix*vec4(mix(position,c,uSpread),1.);
+ gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*235./max(12.,-mv.z),4.,18.);
+ vPulse=.66+.34*pow(.5+.5*sin(uTime*2.8+aPhase),2.);
+ }`,fragmentShader:`
+ varying float vPulse;
+ void main(){vec2 p=abs(gl_PointCoord-.5)*2.;float r=length(p);if(r>1.)discard;
+ float core=1.-smoothstep(.11,.29,r);
+ float glow=exp(-r*r*6.)*(1.-smoothstep(.70,1.,r));
+ float rays=(exp(-p.x*35.)+exp(-p.y*35.))*(1.-smoothstep(.20,.85,r));
+ float opacity=min(.98,core*.94+glow*.24+rays*.09)*vPulse;
+ if(opacity<.018)discard;
+ gl_FragColor=vec4(mix(vec3(1.,.43,.07),vec3(1.,.96,.76),smoothstep(.0,.85,core)),opacity);
+ #include <colorspace_fragment>
+ }`});
+ const lamps=new T.Points(lampGeo,lampMat);lamps.frustumCulled=false;lamps.renderOrder=3;root.add(lamps);
  const ornamentN=mobile?300:650;
  const ornament=new T.InstancedMesh(new T.SphereGeometry(1,12,10),new T.MeshStandardMaterial({metalness:.78,roughness:.22,emissive:0xffb84f,emissiveIntensity:.08}),ornamentN);
  root.add(ornament);ornament.frustumCulled=false;ornament.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -62,7 +96,7 @@ export function createScene(canvas){
   for(const sign of [-1,1]){const bow=new T.Mesh(bowGeo,gold);bow.position.set(sign*.20,.66,0);bow.rotation.z=sign*.43;bow.scale.set(1,.68,1);g.add(bow);}
   root.add(g);g.scale.setScalar(s);gifts.push({g,p:new T.Vector3(Math.cos(a)*r,-10.1+s*.5,Math.sin(a)*r),s,x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a});}
  const starShape=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,r=i%2?.48:1.1;let x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();
- const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xffeab1,emissive:0xffb840,emissiveIntensity:1.25,metalness:.35,roughness:.25}));star.position.set(0,11.5,0);root.add(star);
+ const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xffeab1,emissive:0xffb840,emissiveIntensity:1.55,metalness:.35,roughness:.25}));star.position.set(0,11.5,0);root.add(star);
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128;const gc=glowCanvas.getContext('2d');const grad=gc.createRadialGradient(64,64,0,64,64,64);grad.addColorStop(0,'rgba(255,225,150,.40)');grad.addColorStop(.22,'rgba(255,199,85,.21)');grad.addColorStop(.58,'rgba(255,174,55,.055)');grad.addColorStop(1,'rgba(255,174,55,0)');gc.fillStyle=grad;gc.fillRect(0,0,128,128);const glowTexture=new T.CanvasTexture(glowCanvas);glowTexture.colorSpace=T.SRGBColorSpace;const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,opacity:.8}));starGlow.position.copy(star.position);starGlow.scale.set(4.3,4.3,1);root.add(starGlow);
  const base=new T.Group();scene.add(base);base.position.y=-10.7;
  for(let i=0;i<5;i++){const ring=new T.Mesh(new T.TorusGeometry(5.7+i*.7,.018,5,120),new T.MeshBasicMaterial({color:0xffc980,transparent:true,opacity:.25-i*.035}));ring.rotation.x=Math.PI/2;base.add(ring);}
@@ -107,7 +141,7 @@ export function createScene(canvas){
  function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.06,(now-(last||now))/1000);last=now;t+=dt;spread+=(target-spread)*(1-Math.exp(-dt*3.8));if(!dragging)targetTurn+=dt*.085;turn+=(targetTurn-turn)*(1-Math.exp(-dt*5));root.rotation.y=turn;uniforms.uTime.value=t;uniforms.uSpread.value=spread;
   for(let i=0;i<ornamentData.length;i++){const d=ornamentData[i];dummy.position.copy(d.p).lerp(scratch.set(d.x*viewW*.87+Math.sin(t*.4+d.a)*.4,d.y*viewH*.9,d.z),spread);dummy.scale.setScalar(d.s*(1+spread*.38));dummy.rotation.set(t*.15+d.a,0,0);dummy.updateMatrix();ornament.setMatrixAt(i,dummy.matrix);}ornament.instanceMatrix.needsUpdate=true;
   for(const d of gifts){d.g.position.copy(d.p).lerp(scratch.set(d.x*viewW*.85,d.y*viewH*.86+Math.cos(t*.55+d.a)*.7,d.z),spread);d.g.rotation.set(spread*Math.sin(t*.5+d.a),d.a+t*.45*spread,spread*.35*Math.cos(t*.4+d.a));d.g.scale.setScalar(d.s);}
-  star.scale.setScalar(Math.max(.001,1-spread*.95));star.rotation.y=t*.3;starGlow.material.opacity=(1-spread)*(.76+.15*Math.sin(t*2.1));base.visible=spread<.65;snow.rotation.y=t*.025;
+  star.scale.setScalar(Math.max(.001,1-spread*.95));star.rotation.y=-root.rotation.y+.16*Math.sin(t*.6);starGlow.material.opacity=(1-spread)*(.76+.15*Math.sin(t*2.1));base.visible=spread<.65;snow.rotation.y=t*.025;
   for(let i=0;i<photos.length;i++){const p=photos[i];const focused=i===photoFocus,angle=p.a+turn;
    const tx=focused?0:Math.cos(angle)*6*(1-spread)+p.x*viewW*.83*spread,ty=focused?0:((i%4)-1.5)*3*(1-spread)+p.y*viewH*.82*spread,tz=focused?camera.position.z-12:Math.sin(angle)*5*(1-spread)+3*spread;
    p.g.position.lerp(scratch.set(tx,ty,tz),1-Math.exp(-dt*5));p.g.quaternion.copy(camera.quaternion);const sz=focused?Math.min(5.5,5.5*camera.aspect/p.ratio):1.3+spread*.7;p.g.scale.lerp(scratchScale.set(sz,sz,sz),1-Math.exp(-dt*5));}
