@@ -1,0 +1,67 @@
+name: Verify cold model load and compatibility V28
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-compat28.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test using an actual hand photograph as the camera stream
+        run: |
+          set -eu
+          mkdir -p /tmp/compat28
+          curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg -o /tmp/compat28/hand.jpg || curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o /tmp/compat28/hand.jpg
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -hide_banner -loglevel error -loop 1 -i /tmp/compat28/hand.jpg -vf 'scale=320:240:force_original_aspect_ratio=decrease,pad=320:240:(ow-iw)/2:(oh-ih)/2' -t 4 -r 15 -pix_fmt yuv420p -f yuv4mpegpipe /tmp/compat28/hand.y4m
+          npm install --prefix /tmp/compat28 --no-audit --no-fund playwright@1.51.1
+          /tmp/compat28/node_modules/.bin/playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/compat28-server.log 2>&1 &
+          cat >/tmp/compat28/test.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture=/tmp/compat28/hand.y4m','--no-sandbox']});
+            try{
+              const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,permissions:['camera']});
+              const p=await ctx.newPage();
+              p.on('pageerror',e=>console.log('PAGEERROR',e.message));
+              await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+              p.on('requestfailed',r=>console.log('REQUEST_FAILED',r.url(),r.failure()?.errorText));
+              p.on('response',r=>{if(/wasm|hand_landmarker|vision_bundle/.test(r.url()))console.log('ASSET',r.status(),r.url());});
+              await p.goto('http://127.0.0.1:8765/christmas-tree/index.html',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>document.querySelector('#experience').dataset.renderer==='webgl',undefined,{timeout:40000});
+              await p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:300000});
+              await p.waitForFunction(()=>Number(document.querySelector('.gesture-panel').dataset.handFrames)>2,undefined,{timeout:30000});
+              const details=()=>p.evaluate(()=>{const e=document.querySelector('.gesture-panel'),v=document.querySelector('#camera-feed');return {frames:e.dataset.inferenceCount,handFrames:e.dataset.handFrames,status:document.querySelector('#camera-status').textContent,scene:document.querySelector('#experience').dataset.scene,width:v.videoWidth,opacity:getComputedStyle(v).opacity};});
+              console.log('REAL_HAND_RECOGNITION',JSON.stringify(await details()));
+              await p.click('#camera-debug');await p.waitForFunction(()=>getComputedStyle(document.querySelector('#camera-feed')).opacity==='1');
+              await p.screenshot({path:'/tmp/compat28/preview.png'});
+              await p.click('#camera-debug');await p.waitForFunction(()=>getComputedStyle(document.querySelector('#camera-feed')).opacity==='0');
+              console.log('PREVIEW_HIDDEN',JSON.stringify(await details()));
+              console.log('MODEL_VARIANT',await p.locator('.gesture-panel').getAttribute('data-model-variant'));
+              const compat=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,permissions:['camera']});
+              const q=await compat.newPage();
+              q.on('pageerror',e=>console.log('COMPAT_PAGEERROR',e.message));
+              await q.route('**/vision_wasm_internal.js',r=>r.abort());
+              await q.goto('http://127.0.0.1:8765/christmas-tree/index.html',{waitUntil:'domcontentloaded'});
+              await q.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:300000});
+              await q.waitForFunction(()=>Number(document.querySelector('.gesture-panel').dataset.handFrames)>2,undefined,{timeout:30000});
+              console.log('FALLBACK_OK',await q.locator('.gesture-panel').getAttribute('data-model-variant'));
+              await compat.close();
+              await ctx.close();
+            }finally{await b.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/compat28/test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compat28-preview
+          path: /tmp/compat28/preview.png
+          if-no-files-found: ignore
