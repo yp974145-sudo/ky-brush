@@ -6,7 +6,7 @@ let scene;
 let canvas=byId('scene');
 const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
 try {
-  const {createScene}=await import('./scene-starlight.js?v=19');
+  const {createScene}=await import('./scene-friends.js?v=19');
   scene=createScene(canvas);
   experience.dataset.renderer='webgl';
   experience.dataset.edition='starlight';
