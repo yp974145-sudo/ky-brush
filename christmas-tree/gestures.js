@@ -1,18 +1,38 @@
-import { FilesetResolver, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm';
-function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.55)}
-export function classifyHand(hand){
- const palm=distance(hand[0],hand[9]);if(palm<.025)return null;
- const extended=[8,12,16,20].map(tip=>distance(hand[tip],hand[0])>distance(hand[tip-2],hand[0])*1.13&&distance(hand[tip],hand[tip-3])>palm*.42);
- const fingers=extended.filter(Boolean).length,pinch=distance(hand[4],hand[8])/palm,indexAwayFromPalm=distance(hand[8],hand[5])/palm>.56;
- if(pinch<.32&&(fingers>=2||indexAwayFromPalm))return 'pinch';
- if(fingers>=4||(fingers===3&&extended[0]&&extended[1]&&pinch>.72))return 'open';
- if(fingers===0&&[8,12,16,20].every(tip=>distance(hand[tip],hand[0])<palm*1.3))return 'fist';
+const VERSION='0.10.3';
+const sources=[
+ {js:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/+esm',wasm:'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@'+VERSION+'/wasm'},
+ {js:'https://esm.sh/@mediapipe/tasks-vision@'+VERSION,wasm:'https://unpkg.com/@mediapipe/tasks-vision@'+VERSION+'/wasm'}
+];
+const modelAssetPath='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*.5);
+function angle(a,b,c){
+ const u=[a.x-b.x,a.y-b.y,(a.z-b.z)*.5],v=[c.x-b.x,c.y-b.y,(c.z-b.z)*.5];
+ return (u[0]*v[0]+u[1]*v[1]+u[2]*v[2])/(Math.hypot(...u)*Math.hypot(...v)||1);
+}
+export function classifyHand(h){
+ if(!h||h.length<21)return null;
+ const palm=Math.max(distance(h[0],h[9]),distance(h[5],h[17]),.015);
+ const extended=[5,9,13,17].map(i=>angle(h[i],h[i+1],h[i+3])<-.60&&distance(h[0],h[i+3])>distance(h[0],h[i+1])*1.08);
+ const count=extended.filter(Boolean).length;
+ const pinch=distance(h[4],h[8])/palm;
+ if(count<=1&&[5,9,13,17].filter(i=>distance(h[i+3],h[i])<palm*.83).length>=3)return 'fist';
+ if(pinch<.37&&(count>=2||distance(h[8],h[5])>palm*.60))return 'pinch';
+ if(count>=3&&pinch>.45)return 'open';
  return null;
 }
 export async function createGestureDetector(){
- const wasmPath='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm';
- const modelAssetPath='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
- const files=await FilesetResolver.forVisionTasks(wasmPath);
- const detector=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.55,minHandPresenceConfidence:.55,minTrackingConfidence:.55});
- return {read(video,timestamp){const hand=detector.detectForVideo(video,timestamp).landmarks[0];return {handVisible:Boolean(hand),gesture:hand?classifyHand(hand):null}},close(){detector.close()}};
+ let lastError;
+ for(const source of sources){
+  try{
+   const {FilesetResolver,HandLandmarker}=await import(source.js);
+   const files=await FilesetResolver.forVisionTasks(source.wasm);
+   for(const delegate of ['GPU','CPU']){
+    try{
+     const detector=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath,delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.35});
+     return {read(video,time){const h=detector.detectForVideo(video,time).landmarks?.[0];return {handVisible:!!h,gesture:classifyHand(h),x:h?1-h[9].x:null,y:h?h[9].y:null}},close(){detector.close()}};
+    }catch(e){lastError=e;}
+   }
+  }catch(e){lastError=e;}
+ }
+ throw lastError||new Error('手势模型加载失败');
 }
