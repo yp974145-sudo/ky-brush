@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function createScene(canvas){
  const T=THREE, mobile=matchMedia('(max-width:650px)').matches;
@@ -10,13 +11,13 @@ export function createScene(canvas){
  const root=new T.Group();scene.add(root);
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
  scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();pmrem.dispose();
- scene.add(new T.AmbientLight(0xc9eaff,1.25));
- for(const [c,p,x,y,z] of [[0xffd0a0,135,5,12,9],[0x5ceaff,85,-11,3,4],[0xffa04d,95,0,-10,8]]){
+ scene.add(new T.AmbientLight(0xffedd6,.8));
+ for(const [c,p,x,y,z] of [[0xffdda0,135,5,12,9],[0xc9dcff,55,-11,3,4],[0xffb45b,120,0,-10,8]]){
   const l=new T.PointLight(c,p,40,2);l.position.set(x,y,z);scene.add(l);
  }
  // Render directly: the scene-wide bloom was also blurring the backdrop, gifts and photographs.
  const rand=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
- const colors=[0xffe3a6,0xffc46a,0xfff8e2,0xa2f4b9,0x55bd79,0xed5264,0x77d5ff].map(c=>new T.Color(c));
+ const colors=[0xffc45b,0xff9f23,0xffdb82,0x80b762,0x29784e,0xbd3843,0xb89c62].map(c=>new T.Color(c));
  let spread=0,target=0,turn=0,targetTurn=0,last=0,t=0,photoFocus=-1,photos=[],photoVersion=0;
  let viewW=20,viewH=14;
  const uniforms={uSpread:{value:0},uTime:{value:0},uPixels:{value:1},uAspect:{value:1}};
@@ -24,12 +25,12 @@ export function createScene(canvas){
  for(let i=0;i<points;i++){
   const h=Math.pow(Math.random(),.78), a=rand(0,TAU), r=(.16+7.6*h)*(.86+.14*Math.cos(h*TAU*10))*Math.pow(Math.random(),.42);
   let x=Math.cos(a)*r,y=10.9-h*21.2,z=Math.sin(a)*r;
-  let q=Math.random();let color=colors[q<.27?4:q<.48?3:q<.68?0:q<.83?1:q<.94?2:q<.97?5:6];
+  let q=Math.random();let color=colors[q<.24?4:q<.41?3:q<.66?0:q<.85?1:q<.97?2:q<.99?5:6];
   if(i%6===0){const b=h*TAU*7.4+rand(-.12,.12),rr=.3+7.5*h;x=Math.cos(b)*rr;z=Math.sin(b)*rr;color=colors[i%12===0?0:2];}
   tree.set([x,y,z],i*3);cloud.set([rand(-1,1),rand(-1,1),rand(-9,8)],i*3);tints.set([color.r,color.g,color.b],i*3);sizes[i]=rand(.55,1.2)+Math.pow(Math.random(),7)*2.4;phases[i]=rand(0,TAU);
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(tree,3));geo.setAttribute('aCloud',new T.BufferAttribute(cloud,3));geo.setAttribute('aTint',new T.BufferAttribute(tints,3));geo.setAttribute('aSize',new T.BufferAttribute(sizes,1));geo.setAttribute('aPhase',new T.BufferAttribute(phases,1));
- const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.NormalBlending,vertexShader:`
+ const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.NormalBlending,toneMapped:false,vertexShader:`
  attribute vec3 aCloud,aTint;attribute float aSize,aPhase;uniform float uSpread,uTime,uPixels,uAspect;varying vec3 vTint;varying float vTwinkle;
  void main(){vec3 c=vec3(aCloud.x*max(15.,16.*uAspect),aCloud.y*15.,aCloud.z);
  c.xy+=vec2(sin(uTime*.38+aPhase),cos(uTime*.31+aPhase))*.5;
@@ -39,8 +40,7 @@ export function createScene(canvas){
  }`,fragmentShader:`
  varying vec3 vTint;varying float vTwinkle;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
  float core=1.-smoothstep(.22,.62,r);float lamp=smoothstep(.30,.85,vTint.r);float halo=(1.-smoothstep(.32,1.,r))*(.10+.24*lamp);float a=(core*.91+halo)*vTwinkle;if(a<.028)discard;
- gl_FragColor=vec4(vTint*(1.23+core*(.82+1.04*lamp)),a);
- #include <tonemapping_fragment>
+ gl_FragColor=vec4(vTint*(.76+core*.32),a);
  #include <colorspace_fragment>
  }
  `});
@@ -65,7 +65,7 @@ export function createScene(canvas){
  void main(){vec3 c=vec3(aCloud.x*max(15.,16.*uAspect),aCloud.y*15.,aCloud.z);
  c.xy+=vec2(sin(uTime*.38+aPhase),cos(uTime*.31+aPhase))*.45;
  vec4 mv=modelViewMatrix*vec4(mix(position,c,uSpread),1.);
- gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*235./max(12.,-mv.z),4.,18.);
+ gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*245./max(12.,-mv.z),4.,20.);
  vPulse=.66+.34*pow(.5+.5*sin(uTime*2.8+aPhase),2.);
  }`,fragmentShader:`
  varying float vPulse;
@@ -73,9 +73,9 @@ export function createScene(canvas){
  float core=1.-smoothstep(.11,.29,r);
  float glow=exp(-r*r*6.)*(1.-smoothstep(.70,1.,r));
  float rays=(exp(-p.x*35.)+exp(-p.y*35.))*(1.-smoothstep(.20,.85,r));
- float opacity=min(.98,core*.94+glow*.24+rays*.09)*vPulse;
+ float opacity=min(.98,core*.95+glow*.33+rays*.12)*vPulse;
  if(opacity<.018)discard;
- gl_FragColor=vec4(mix(vec3(1.,.43,.07),vec3(1.,.96,.76),smoothstep(.0,.85,core)),opacity);
+ gl_FragColor=vec4(mix(vec3(1.,.24,.015),vec3(1.,.61,.16),smoothstep(.0,.85,core)),opacity);
  #include <colorspace_fragment>
  }`});
  const lamps=new T.Points(lampGeo,lampMat);lamps.frustumCulled=false;lamps.renderOrder=3;root.add(lamps);
@@ -85,19 +85,52 @@ export function createScene(canvas){
  const ornamentData=[],dummy=new T.Object3D(),scratch=new T.Vector3(),scratchScale=new T.Vector3();
  for(let i=0;i<ornamentN;i++){const h=rand(.13,1),a=rand(0,TAU),r=(.2+7.5*h)*rand(.85,1.04);
   ornamentData.push({p:new T.Vector3(Math.cos(a)*r,10.9-h*21.2,Math.sin(a)*r),s:rand(.085,.29),x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a:rand(0,TAU)});
-  ornament.setColorAt(i,colors[[0,1,3,5,6][i%5]]);}
- const gold=new T.MeshStandardMaterial({color:0xffd578,metalness:.73,roughness:.22,emissive:0x8b3f09,emissiveIntensity:.12});
- const wraps=[0xc81e37,0x147e4d,0xd6a141,0x2b70be,0xecf2d4].map(c=>new T.MeshStandardMaterial({color:c,metalness:.4,roughness:.25}));
- const boxGeo=new T.BoxGeometry(1,1,1),ribbonGeo=new T.BoxGeometry(1.025,1.025,.12),lidGeo=new T.BoxGeometry(1.075,.15,1.075),bowGeo=new T.TorusGeometry(.22,.045,7,14);
+  ornament.setColorAt(i,new T.Color([0xe8ac39,0xd19331,0x9d1e34,0x15684c,0xcda45a][i%5]));}
+ // Luxury gift wrap: bevels, satin materials, printed patterns and actual ribbon loops.
+ const gold=new T.MeshPhysicalMaterial({color:0xdca53e,metalness:.88,roughness:.27,clearcoat:.65,clearcoatRoughness:.2});
+ const goldEdge=new T.MeshStandardMaterial({color:0xffcf65,metalness:.78,roughness:.3});
+ function wrapTexture(bg,ink,kind){
+  const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+  x.fillStyle=bg;x.fillRect(0,0,256,256);
+  // fine paper grain and repeating embossed decoration
+  for(let i=0;i<6000;i++){const v=Math.random();x.fillStyle=v<.5?'rgba(0,0,0,.035)':'rgba(255,245,212,.045)';x.fillRect(rand(0,256),rand(0,256),rand(.4,1.8),rand(.4,1.8));}
+  x.strokeStyle=ink;x.fillStyle=ink;x.lineWidth=1.35;
+  for(let y=16;y<256;y+=32)for(let z=16;z<256;z+=32){
+   const cx=z+(Math.floor(y/32)%2)*8;
+   if(kind===0){x.beginPath();for(let k=0;k<8;k++){let a=k*Math.PI/4,r=k%2?1.8:6.5;k?x.lineTo(cx+Math.cos(a)*r,y+Math.sin(a)*r):x.moveTo(cx+Math.cos(a)*r,y+Math.sin(a)*r);}x.closePath();x.fill();}
+   else if(kind===1){x.beginPath();x.moveTo(cx,y-6);x.lineTo(cx+5,y);x.lineTo(cx,y+6);x.lineTo(cx-5,y);x.closePath();x.stroke();}
+   else{x.beginPath();for(let k=0;k<6;k++){const a=k*Math.PI/3;x.moveTo(cx,y);x.lineTo(cx+Math.cos(a)*6,y+Math.sin(a)*6);}x.stroke();}
+  }
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return tex;
+ }
+ const wraps=[['#631429','#bd8b3f',0],['#123e32','#b69b50',1],['#74501d','#e2b76d',0],['#321e3d','#b89b64',2],['#a98c60','#f3d9a1',1]].map(([bg,ink,kind])=>new T.MeshPhysicalMaterial({map:wrapTexture(bg,ink,kind),color:0xffffff,metalness:.16,roughness:.45,clearcoat:.4,clearcoatRoughness:.31}));
+ const boxGeo=new RoundedBoxGeometry(1,1,1,3,.055),lidGeo=new RoundedBoxGeometry(1.065,.18,1.065,3,.035),stripGeo=new RoundedBoxGeometry(1,1,1,2,.035);
+ const knotGeo=new T.SphereGeometry(.115,12,10);
+ // Bow ribbon is a broad, folded band (not a wire torus).
+ function makeBow(side){const verts=[],idx=[];for(let i=0;i<=24;i++){let u=i/24,a=u*TAU;const px=side*.23*(1-Math.cos(a)),py=.08+.15*Math.sin(a)+.09*(1-Math.cos(a)),pz=.055*Math.sin(a*2);const w=.085*(.75+.25*Math.sin(u*Math.PI));verts.push(px,py,pz-w,px,py,pz+w);if(i<24){let j=i*2;idx.push(j,j+1,j+2,j+1,j+3,j+2);}}const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;}
+ const bowGeos=[makeBow(-1),makeBow(1)],bowMaterial=gold.clone();bowMaterial.side=T.DoubleSide;
  const gifts=[];
- for(let i=0;i<(mobile?30:48);i++){const g=new T.Group(),a=i*2.39996,r=rand(4.2,8.4),s=rand(.43,1.05),wrap=wraps[i%wraps.length];
-  g.add(new T.Mesh(boxGeo,wrap));const lid=new T.Mesh(lidGeo,wrap);lid.position.y=.48;g.add(lid);
-  for(let j=0;j<2;j++){const ribbon=new T.Mesh(ribbonGeo,gold);ribbon.rotation.y=j*Math.PI/2;g.add(ribbon);}
-  for(const sign of [-1,1]){const bow=new T.Mesh(bowGeo,gold);bow.position.set(sign*.20,.66,0);bow.rotation.z=sign*.43;bow.scale.set(1,.68,1);g.add(bow);}
-  root.add(g);g.scale.setScalar(s);gifts.push({g,p:new T.Vector3(Math.cos(a)*r,-10.1+s*.5,Math.sin(a)*r),s,x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a});}
+ for(let i=0;i<(mobile?30:48);i++){
+  const g=new T.Group(),a=i*2.39996,r=rand(4.3,8.1),s=rand(.45,1.03),wrap=wraps[i%wraps.length];
+  const w=rand(.84,1.22),h=rand(.66,1.12),d=rand(.82,1.15),rw=.145;
+  function part(geo,material,x,y,z,sx,sy,sz){const m=new T.Mesh(geo,material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);g.add(m);return m;}
+  part(boxGeo,wrap,0,0,0,w,h,d);part(lidGeo,wrap,0,h*.48,0,w,1,d);
+  // ribbon lies on the surfaces rather than intersecting the entire box
+  const top=h*.48+.097,halfD=d*.535+.009,halfW=w*.535+.009;
+  part(stripGeo,gold,0,top,0,rw,.023,d*1.075);
+  part(stripGeo,gold,0,top+.012,0,w*1.075,.023,rw);
+  for(const sign of [-1,1]){
+   part(stripGeo,gold,0,.025,sign*halfD,rw,h+.11,.023);
+   part(stripGeo,gold,sign*halfW,.025,0,.023,h+.11,rw);
+   const loop=new T.Mesh(bowGeos[sign===-1?0:1],bowMaterial);loop.position.y=top+.035;g.add(loop);
+   const tail=part(stripGeo,goldEdge,sign*.17,top+.03,.16,rw,.018,.31);tail.rotation.y=sign*.64;
+  }
+  part(knotGeo,gold,0,top+.11,0,1,.72,.9);
+  root.add(g);g.scale.setScalar(s);gifts.push({g,p:new T.Vector3(Math.cos(a)*r,-10.1+h*s*.48,Math.sin(a)*r),s,x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a});
+ }
  const starShape=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,r=i%2?.48:1.1;let x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();
- const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xffeab1,emissive:0xffb840,emissiveIntensity:1.55,metalness:.35,roughness:.25}));star.position.set(0,11.5,0);root.add(star);
- const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128;const gc=glowCanvas.getContext('2d');const grad=gc.createRadialGradient(64,64,0,64,64,64);grad.addColorStop(0,'rgba(255,225,150,.40)');grad.addColorStop(.22,'rgba(255,199,85,.21)');grad.addColorStop(.58,'rgba(255,174,55,.055)');grad.addColorStop(1,'rgba(255,174,55,0)');gc.fillStyle=grad;gc.fillRect(0,0,128,128);const glowTexture=new T.CanvasTexture(glowCanvas);glowTexture.colorSpace=T.SRGBColorSpace;const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,opacity:.8}));starGlow.position.copy(star.position);starGlow.scale.set(4.3,4.3,1);root.add(starGlow);
+ const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xe7ac39,emissive:0xff991c,emissiveIntensity:.65,metalness:.7,roughness:.24}));star.position.set(0,11.5,0);root.add(star);
+ const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128;const gc=glowCanvas.getContext('2d');const grad=gc.createRadialGradient(64,64,0,64,64,64);grad.addColorStop(0,'rgba(255,225,150,.40)');grad.addColorStop(.22,'rgba(255,199,85,.21)');grad.addColorStop(.58,'rgba(255,174,55,.055)');grad.addColorStop(1,'rgba(255,174,55,0)');gc.fillStyle=grad;gc.fillRect(0,0,128,128);const glowTexture=new T.CanvasTexture(glowCanvas);glowTexture.colorSpace=T.SRGBColorSpace;const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,opacity:.8,toneMapped:false}));starGlow.position.copy(star.position);starGlow.scale.set(4.3,4.3,1);root.add(starGlow);
  const base=new T.Group();scene.add(base);base.position.y=-10.7;
  for(let i=0;i<5;i++){const ring=new T.Mesh(new T.TorusGeometry(5.7+i*.7,.018,5,120),new T.MeshBasicMaterial({color:0xffc980,transparent:true,opacity:.25-i*.035}));ring.rotation.x=Math.PI/2;base.add(ring);}
  const snowGeo=new T.BufferGeometry(),snowArray=new Float32Array(1400*3);
