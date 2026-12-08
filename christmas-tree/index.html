@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#071815">
   <meta name="description" content="极光下的互动圣诞树。散开星光，把想念挂在树上。">
-  <title>冬夜来信 · Merry Christmas</title>
+  <title>赠你一树星光 · Merry Christmas</title>
   <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="starlight.css?v=18">
   <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
-  <script type="module" src="app-luxury.js?v=16"></script>
+  <script type="module" src="app-starlight.js?v=18"></script>
 </head>
 <body>
   <main class="experience" id="experience" data-scene="tree">
@@ -19,7 +20,7 @@
     <header class="masthead">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">✧</span>
-        <span>冬夜来信<span class="brand-en" lang="en">A WINTER LETTER</span></span>
+        <span>赠你一树星光<span class="brand-en" lang="en">A CHRISTMAS WISH</span></span>
       </div>
       <div class="utilities">
         <button class="icon-button" id="sound" type="button" aria-label="播放音乐" aria-pressed="false" title="播放音乐">
@@ -32,9 +33,9 @@
     </header>
 
     <section class="letter" aria-labelledby="title">
-      <p class="eyebrow"><span></span> 写给你的圣诞祝福</p>
-      <h1 id="title" lang="en">Merry <em>Christmas<span>.</span></em></h1>
-      <p class="dedication">把想念挂在树上，等极光点亮这一夜。</p>
+      <p class="eyebrow"><span></span> CHRISTMAS · 2026</p>
+      <h1 id="title" lang="en"><span class="title-merry">Merry</span> <em>Christmas<span class="title-star">✦</span></em></h1>
+      <p class="dedication">把这一树星光送给你。<br>愿所念皆有回响，所遇皆是温柔。<small>May all your little wishes come true.</small></p><p class="divider-star" aria-hidden="true">— ✦ —</p>
       <div class="actions">
         <button class="primary-button" id="toggle-scene" type="button">
           <span class="button-spark" aria-hidden="true">✧</span>
@@ -42,12 +43,13 @@
         </button>
         <button class="secondary-button" id="add-photos" type="button">
           <span class="symbol symbol-photo" aria-hidden="true"></span>
-          <span>添加照片</span>
+          <span>珍藏回忆</span>
         </button>
         <input id="photos" type="file" accept="image/*" multiple hidden>
       </div>
     </section>
 
+    <div class="wish-signature">With love &amp; a little magic.<small>MAKE A WISH · 25 DEC</small></div>
     <aside class="gesture-panel" aria-labelledby="gesture-title">
       <div class="gesture-heading">
         <span class="gesture-icon" aria-hidden="true">✧</span>
