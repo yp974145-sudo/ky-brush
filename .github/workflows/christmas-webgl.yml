@@ -1,0 +1,73 @@
+name: Verify and publish local Christmas 3D
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-webgl.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Three.js locally
+        run: |
+          set -eu
+          mkdir -p /tmp/three-pkg christmas-tree/vendor/three/build christmas-tree/vendor/three/examples/jsm/environments christmas-tree/vendor/three/examples/jsm/geometries
+          curl -fsSL --retry 3 https://registry.npmjs.org/three/-/three-0.160.1.tgz -o /tmp/three.tgz
+          tar -xzf /tmp/three.tgz -C /tmp/three-pkg
+          cp /tmp/three-pkg/package/build/three.module.js christmas-tree/vendor/three/build/
+          cp /tmp/three-pkg/package/examples/jsm/environments/RoomEnvironment.js christmas-tree/vendor/three/examples/jsm/environments/
+          cp /tmp/three-pkg/package/examples/jsm/geometries/RoundedBoxGeometry.js christmas-tree/vendor/three/examples/jsm/geometries/
+          cp /tmp/three-pkg/package/LICENSE christmas-tree/vendor/three/
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('christmas-tree/index.html')
+          s=p.read_text().replace('https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js','./vendor/three/build/three.module.js').replace('https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/','./vendor/three/examples/jsm/').replace('app.js?v=14','app.js?v=15').replace('style.css?v=12','style.css?v=15')
+          p.write_text(s)
+          PY
+      - name: Browser smoke test
+        run: |
+          set -eu
+          mkdir -p /tmp/xmas-check
+          npm install --prefix /tmp/xmas-check --no-audit --no-fund playwright@1.51.1
+          /tmp/xmas-check/node_modules/.bin/playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/xmas-server.log 2>&1 &
+          cat >/tmp/xmas-check/check.cjs <<'JS'
+          const { chromium } = require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+            try{
+              for(const viewport of [{width:390,height:844},{width:1280,height:720}]){
+                const page=await browser.newPage({viewport,deviceScaleFactor:1});
+                page.on('pageerror',e=>console.log('PAGE ERROR:',e.message));
+                page.on('console',m=>{if(m.type()==='error')console.log('CONSOLE ERROR:',m.text());});
+                await page.goto('http://127.0.0.1:8765/christmas-tree/',{waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#experience').dataset.renderer,{timeout:40000});
+                const info=await page.evaluate(()=>({renderer:document.querySelector('#experience').dataset.renderer,error:document.querySelector('#experience').dataset.renderError,canvas:document.querySelector('#scene').width}));
+                console.log(JSON.stringify(info));if(info.renderer!=='webgl')throw Error('3D fallback: '+info.error);
+                await page.waitForTimeout(1800);
+                await page.screenshot({path:'/tmp/xmas-check/tree-'+viewport.width+'.png'});
+                await page.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/xmas-check/check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: christmas-browser-preview
+          path: /tmp/xmas-check/tree-*.png
+          if-no-files-found: ignore
+      - name: Publish verified local rendering assets
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add christmas-tree/vendor/three christmas-tree/index.html
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Publish browser-verified local Three.js Christmas scene'
+          git pull --rebase
+          git push
