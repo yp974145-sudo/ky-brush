@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#071815">
+  <meta name="description" content="极光下的互动圣诞树。比圣诞先来的是好朋友做的圣诞树。">
+  <title>好朋友的圣诞树 · Merry Christmas</title>
+  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="starlight.css?v=18">
+  <link rel="stylesheet" href="legacy-camera.css?v=21">
+  <link rel="stylesheet" href="hand22.css?v=22">
+  <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+  <script type="module" src="app-hand22.js?v=22"></script>
+</head>
+<body>
+  <main class="experience" id="experience" data-scene="tree">
+    <div class="landscape" aria-hidden="true"></div>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="photo-field" class="photo-field" aria-label="回忆照片"></div>
+
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✧</span>
+        <span>好朋友的圣诞树<span class="brand-en" lang="en">A LITTLE CHRISTMAS MAGIC</span></span>
+      </div>
+      <div class="utilities">
+        <button class="icon-button" id="sound" type="button" aria-label="播放音乐" aria-pressed="false" title="播放音乐">
+          <span class="symbol symbol-sound" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </button>
+        <button class="icon-button" id="fullscreen" type="button" aria-label="全屏" aria-pressed="false" title="全屏">
+          <span class="symbol symbol-fullscreen" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        </button>
+      </div>
+    </header>
+
+    <section class="letter" aria-labelledby="title">
+      <p class="eyebrow"><span></span> CHRISTMAS · 2026</p>
+      <h1 id="title" lang="en"><span class="title-merry">Merry</span> <em>Christmas<span class="title-star">✦</span></em></h1>
+      <p class="dedication">比圣诞先来的是<br>好朋友做的圣诞树。<small>A little Christmas magic, made for a friend.</small></p><p class="divider-star" aria-hidden="true">— ✦ —</p>
+      <div class="actions">
+        <button class="primary-button" id="toggle-scene" type="button">
+          <span class="button-spark" aria-hidden="true">✧</span>
+          <span id="scene-action">散开光点</span>
+        </button>
+        <button class="secondary-button" id="add-photos" type="button">
+          <span class="symbol symbol-photo" aria-hidden="true"></span>
+          <span>珍藏回忆</span>
+        </button>
+        <input id="photos" type="file" accept="image/*" multiple hidden>
+      </div>
+    </section>
+
+    <div class="wish-signature">Made with code, sent with warmth.<small>MAKE A WISH · 25 DEC</small></div>
+    <aside class="gesture-panel" aria-labelledby="gesture-title">
+      <div class="gesture-heading">
+        <span class="gesture-icon" aria-hidden="true">✧</span>
+        <div>
+          <h2 id="gesture-title">手势控制</h2>
+          <p id="camera-status" role="status">轻触开启手势 · 仅本机识别</p>
+        </div>
+        <button id="camera" type="button" class="icon-button camera-button" aria-label="开启摄像头" title="开启摄像头" aria-pressed="false">
+          <span class="symbol symbol-camera" aria-hidden="true"></span>
+        </button>
+      </div>
+      <video id="camera-feed" autoplay muted playsinline webkit-playsinline aria-hidden="true"></video>
+      <div class="gesture-legend">
+        <span>张开 <b>散开</b></span>
+        <span>握拳 <b>聚合</b></span>
+        <span>捏合 <b>看照片</b></span>
+      </div>
+    </aside>
+
+    <footer class="scene-footer">
+      <span class="scene-status"><i></i><span id="state-label" role="status">圣诞树已点亮</span></span>
+      <span class="scene-hint"><span class="desktop-hint">拖动旋转 <span>·</span> <kbd>Space</kbd> 切换形态</span><span class="touch-hint">左右滑动旋转</span></span>
+    </footer>
+    <p id="notice" class="notice" role="status" hidden></p>
+  </main>
+
+  <dialog id="photo-dialog" class="photo-dialog" aria-labelledby="photo-caption">
+    <button class="icon-button photo-close" id="close-photo" type="button" aria-label="关闭照片">×</button>
+    <figure>
+      <img id="spotlight-image" alt="">
+      <figcaption id="photo-caption"></figcaption>
+    </figure>
+    <div class="gallery-controls">
+      <button class="icon-button" id="previous-photo" type="button" aria-label="上一张照片">‹</button>
+      <span id="photo-count"></span>
+      <button class="icon-button" id="next-photo" type="button" aria-label="下一张照片">›</button>
+    </div>
+  </dialog>
+</body>
+</html>
