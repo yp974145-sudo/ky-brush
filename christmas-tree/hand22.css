@@ -1,0 +1,4 @@
+/* Local-only camera troubleshooting. Preview is opt-in, never displayed by default. */
+#camera-debug{display:block;margin:4px auto 0;padding:2px 6px;border:0;background:transparent;color:#decba0;font:10px/1.5 system-ui,sans-serif;cursor:pointer}
+#camera-debug[hidden]{display:none!important}
+.gesture-panel.show-camera #camera-feed{position:absolute!important;top:auto!important;left:auto!important;right:0!important;bottom:calc(100% + 8px)!important;width:min(160px,44vw)!important;height:auto!important;aspect-ratio:4/3;opacity:1!important;object-fit:contain!important;background:#071815;border:1px solid #d2b46a;border-radius:9px;z-index:8!important;transform:scaleX(-1)!important;box-shadow:0 4px 22px #0008}
