@@ -1,4 +1,4 @@
-import { createScene as createFallbackScene } from './scene.js?v=3';
+import { createScene as createFallbackScene } from './scene.js?v=15';
 
 const byId = (id) => document.getElementById(id);
 const experience = byId('experience');
@@ -6,7 +6,7 @@ let scene;
 let canvas=byId('scene');
 const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
 try {
-  const {createScene}=await import('./scene3d.js?v=14');
+  const {createScene}=await import('./scene3d.js?v=15');
   scene=createScene(canvas);
   experience.dataset.renderer='webgl';
 } catch(error) {
@@ -14,6 +14,8 @@ try {
   const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
   scene=createFallbackScene(canvas,sceneOptions);
   experience.dataset.renderer='fallback';
+  experience.dataset.renderError=String(error?.message||error);
+  const warning=document.createElement('button');warning.type='button';warning.className='render-warning';warning.textContent='3D 未启动 · 点击重试';warning.title=experience.dataset.renderError;warning.addEventListener('click',()=>location.reload());experience.append(warning);
 }
 const sceneAction = byId('scene-action');
 const stateLabel = byId('state-label');
