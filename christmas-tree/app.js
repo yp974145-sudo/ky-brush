@@ -1,11 +1,20 @@
-import { createScene } from './scene.js?v=3';
+import { createScene as createFallbackScene } from './scene.js?v=3';
 
 const byId = (id) => document.getElementById(id);
 const experience = byId('experience');
-const scene = createScene(byId('scene'), {
-  letter: document.querySelector('.letter'),
-  gesturePanel: document.querySelector('.gesture-panel'),
-});
+let scene;
+let canvas=byId('scene');
+const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
+try {
+  const {createScene}=await import('./scene3d.js?v=4');
+  scene=createScene(canvas);
+  experience.dataset.renderer='webgl';
+} catch(error) {
+  console.error('3D renderer unavailable:',error);
+  const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
+  scene=createFallbackScene(canvas,sceneOptions);
+  experience.dataset.renderer='fallback';
+}
 const sceneAction = byId('scene-action');
 const stateLabel = byId('state-label');
 const photoField = byId('photo-field');
@@ -39,6 +48,7 @@ const mobile = matchMedia('(max-width: 650px)');
 let scattered = false;
 let userPhotos = [];
 let currentPhoto = 0;
+let photoFocused = false;
 let noticeTimeout = 0;
 
 function gallery() {
@@ -53,6 +63,7 @@ function announce(message) {
 }
 
 function setScene(value) {
+  if (!value) { scene.clearFocus?.(); photoFocused=false; }
   if (value === scattered) return;
   if (!value && dialog.open) dialog.close();
   scattered = value;
@@ -64,6 +75,7 @@ function setScene(value) {
 }
 
 function renderCards() {
+  if(scene.is3D){scene.setPhotos(gallery());photoField.hidden=true;photoFocused=false;return;}
   const fragment = document.createDocumentFragment();
   gallery().forEach((photo, index) => {
     const [left, top, tilt, size] = positions[index];
@@ -91,6 +103,7 @@ function showPhoto(index) {
   const items = gallery();
   currentPhoto = (index + items.length) % items.length;
   const photo = items[currentPhoto];
+  if(scene.is3D){setScene(true);scene.focusPhoto(currentPhoto);photoFocused=true;return;}
   spotlight.src = photo.url;
   spotlight.alt = photo.name;
   caption.textContent = photo.name;
@@ -161,6 +174,8 @@ document.addEventListener('keydown', (event) => {
       event.preventDefault();
       showPhoto(currentPhoto + (event.key === 'ArrowLeft' ? -1 : 1));
     }
+  } else if (photoFocused && event.key === 'Escape') {scene.clearFocus?.();photoFocused=false;
+  } else if (photoFocused && ['ArrowLeft','ArrowRight'].includes(event.key)) {event.preventDefault();showPhoto(currentPhoto+(event.key==='ArrowLeft'?-1:1));
   } else if (event.code === 'Space' && !event.repeat && !event.target.closest?.('button, input, textarea, a, [contenteditable]')) {
     event.preventDefault();
     setScene(!scattered);
@@ -250,9 +265,9 @@ function stopCamera(message='摄像头已关闭'){
  toggleLabel(camera,false,'关闭摄像头','开启摄像头');status(message);
 }
 function react(gesture){
- if(gesture==='open'){if(dialog.open)dialog.close();setScene(true);}
+ if(gesture==='open'){if(dialog.open)dialog.close();scene.clearFocus?.();photoFocused=false;setScene(true);}
  else if(gesture==='fist'){if(dialog.open)dialog.close();setScene(false);}
- else if(gesture==='pinch'){if(!scattered)setScene(true);showPhoto(dialog.open?currentPhoto+1:currentPhoto);}
+ else if(gesture==='pinch'){if(!scattered)setScene(true);showPhoto(dialog.open||photoFocused?currentPhoto+1:currentPhoto);}
 }
 function trackHand(time){
  if(!cameraStream||!detector)return;
@@ -266,7 +281,7 @@ function trackHand(time){
   if(frames>=2&&candidate!==previous&&time-lastAction>280){
    previous=candidate;if(candidate){react(candidate);lastAction=time;}
   }
-  if(handVisible&&x!=null&&scattered&&!dialog.open&&gesture==='open'){
+  if(handVisible&&x!=null&&scattered&&!dialog.open&&!photoFocused&&gesture==='open'){
     if(lastHandX!=null)scene.rotateBy?.((x-lastHandX)*3.8);
     lastHandX=x;
   }else lastHandX=null;
