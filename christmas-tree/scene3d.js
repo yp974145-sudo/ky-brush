@@ -1,8 +1,4 @@
 import * as THREE from 'three';
-import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
-import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 export function createScene(canvas){
@@ -18,10 +14,9 @@ export function createScene(canvas){
  for(const [c,p,x,y,z] of [[0xffd0a0,135,5,12,9],[0x5ceaff,85,-11,3,4],[0xffa04d,95,0,-10,8]]){
   const l=new T.PointLight(c,p,40,2);l.position.set(x,y,z);scene.add(l);
  }
- const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
- const bloom=new UnrealBloomPass(new T.Vector2(1,1),.52,.45,.65);composer.addPass(bloom);composer.addPass(new OutputPass());
+ // Render directly: the scene-wide bloom was also blurring the backdrop, gifts and photographs.
  const rand=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
- const colors=[0xffe9ad,0xffbc57,0xfffaf0,0x81ffbc,0x1fd68b,0xff6676,0x6ce8ff].map(c=>new T.Color(c));
+ const colors=[0xffdf9a,0xffb94d,0xfff8e2,0x79d7a1,0x218653,0xed5264,0x77d5ff].map(c=>new T.Color(c));
  let spread=0,target=0,turn=0,targetTurn=0,last=0,t=0,photoFocus=-1,photos=[],photoVersion=0;
  let viewW=20,viewH=14;
  const uniforms={uSpread:{value:0},uTime:{value:0},uPixels:{value:1},uAspect:{value:1}};
@@ -29,22 +24,25 @@ export function createScene(canvas){
  for(let i=0;i<points;i++){
   const h=Math.pow(Math.random(),.78), a=rand(0,TAU), r=(.16+7.6*h)*(.86+.14*Math.cos(h*TAU*10))*Math.pow(Math.random(),.42);
   let x=Math.cos(a)*r,y=10.9-h*21.2,z=Math.sin(a)*r;
-  let color=colors[Math.random()<.47?Math.floor(rand(0,3)):Math.random()<.83?Math.floor(rand(3,5)):Math.floor(rand(5,7))];
-  if(i%5===0){const b=h*TAU*7.4+rand(-.12,.12),rr=.3+7.5*h;x=Math.cos(b)*rr;z=Math.sin(b)*rr;color=colors[i%10===0?0:2];}
+  let q=Math.random();let color=colors[q<.47?4:q<.68?3:q<.78?0:q<.86?1:q<.92?2:q<.96?5:6];
+  if(i%9===0){const b=h*TAU*7.4+rand(-.12,.12),rr=.3+7.5*h;x=Math.cos(b)*rr;z=Math.sin(b)*rr;color=colors[i%18===0?0:2];}
   tree.set([x,y,z],i*3);cloud.set([rand(-1,1),rand(-1,1),rand(-9,8)],i*3);tints.set([color.r,color.g,color.b],i*3);sizes[i]=rand(.55,1.2)+Math.pow(Math.random(),7)*2.4;phases[i]=rand(0,TAU);
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(tree,3));geo.setAttribute('aCloud',new T.BufferAttribute(cloud,3));geo.setAttribute('aTint',new T.BufferAttribute(tints,3));geo.setAttribute('aSize',new T.BufferAttribute(sizes,1));geo.setAttribute('aPhase',new T.BufferAttribute(phases,1));
- const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`
+ const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.NormalBlending,vertexShader:`
  attribute vec3 aCloud,aTint;attribute float aSize,aPhase;uniform float uSpread,uTime,uPixels,uAspect;varying vec3 vTint;varying float vTwinkle;
  void main(){vec3 c=vec3(aCloud.x*max(15.,16.*uAspect),aCloud.y*15.,aCloud.z);
  c.xy+=vec2(sin(uTime*.38+aPhase),cos(uTime*.31+aPhase))*.5;
  vec3 p=mix(position,c,uSpread);vec4 mv=modelViewMatrix*vec4(p,1.);
- gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*95./max(10.,-mv.z),1.,19.);
- vTint=aTint;vTwinkle=.48+.52*pow(.5+.5*sin(uTime*3.+aPhase),2.);
+ gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*67./max(10.,-mv.z),1.,10.);
+ vTint=aTint;vTwinkle=.67+.33*pow(.5+.5*sin(uTime*3.+aPhase),2.);
  }`,fragmentShader:`
  varying vec3 vTint;varying float vTwinkle;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
- float core=exp(-r*r*24.),halo=exp(-r*r*5.)*(1.-smoothstep(.72,1.,r));
- gl_FragColor=vec4(vTint*(.95+core*1.45),(.57*core+.32*halo)*vTwinkle);}
+ float core=1.-smoothstep(.20,.59,r);float halo=(1.-smoothstep(.40,1.,r))*.10;float a=(core*.93+halo)*vTwinkle;if(a<.035)discard;
+ gl_FragColor=vec4(vTint*(.85+.55*core),a);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }
  `});
  const sparkle=new T.Points(geo,mat);sparkle.frustumCulled=false;root.add(sparkle);
  const ornamentN=mobile?300:650;
@@ -54,7 +52,7 @@ export function createScene(canvas){
  for(let i=0;i<ornamentN;i++){const h=rand(.13,1),a=rand(0,TAU),r=(.2+7.5*h)*rand(.85,1.04);
   ornamentData.push({p:new T.Vector3(Math.cos(a)*r,10.9-h*21.2,Math.sin(a)*r),s:rand(.085,.29),x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a:rand(0,TAU)});
   ornament.setColorAt(i,colors[[0,1,3,5,6][i%5]]);}
- const gold=new T.MeshStandardMaterial({color:0xffd578,metalness:.73,roughness:.22,emissive:0x8b3f09,emissiveIntensity:.3});
+ const gold=new T.MeshStandardMaterial({color:0xffd578,metalness:.73,roughness:.22,emissive:0x8b3f09,emissiveIntensity:.12});
  const wraps=[0xc81e37,0x147e4d,0xd6a141,0x2b70be,0xecf2d4].map(c=>new T.MeshStandardMaterial({color:c,metalness:.4,roughness:.25}));
  const boxGeo=new T.BoxGeometry(1,1,1),ribbonGeo=new T.BoxGeometry(1.025,1.025,.12),lidGeo=new T.BoxGeometry(1.075,.15,1.075),bowGeo=new T.TorusGeometry(.22,.045,7,14);
  const gifts=[];
@@ -64,7 +62,7 @@ export function createScene(canvas){
   for(const sign of [-1,1]){const bow=new T.Mesh(bowGeo,gold);bow.position.set(sign*.20,.66,0);bow.rotation.z=sign*.43;bow.scale.set(1,.68,1);g.add(bow);}
   root.add(g);g.scale.setScalar(s);gifts.push({g,p:new T.Vector3(Math.cos(a)*r,-10.1+s*.5,Math.sin(a)*r),s,x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a});}
  const starShape=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,r=i%2?.48:1.1;let x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();
- const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xffeab1,emissive:0xffb840,emissiveIntensity:1.7,metalness:.35,roughness:.25}));star.position.set(0,11.5,0);root.add(star);
+ const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xffeab1,emissive:0xffb840,emissiveIntensity:.65,metalness:.35,roughness:.25}));star.position.set(0,11.5,0);root.add(star);
  const base=new T.Group();scene.add(base);base.position.y=-10.7;
  for(let i=0;i<5;i++){const ring=new T.Mesh(new T.TorusGeometry(5.7+i*.7,.018,5,120),new T.MeshBasicMaterial({color:0xffc980,transparent:true,opacity:.25-i*.035}));ring.rotation.x=Math.PI/2;base.add(ring);}
  const snowGeo=new T.BufferGeometry(),snowArray=new Float32Array(1400*3);
@@ -91,7 +89,7 @@ export function createScene(canvas){
  }
  function focusPhoto(index){if(!photos.length)return false;photoFocus=(index+photos.length)%photos.length;target=1;return true;}
  function clearFocus(){photoFocus=-1;}
- function resize(){let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);composer.setSize(w,h);camera.aspect=w/h;camera.position.z=Math.max(36,39/Math.min(1,camera.aspect/.78));camera.updateProjectionMatrix();viewH=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.position.z;viewW=viewH*camera.aspect;uniforms.uAspect.value=camera.aspect;uniforms.uPixels.value=renderer.getPixelRatio();fitBackground();}
+ function resize(){let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.position.z=Math.max(36,39/Math.min(1,camera.aspect/.78));camera.updateProjectionMatrix();viewH=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.position.z;viewW=viewH*camera.aspect;uniforms.uAspect.value=camera.aspect;uniforms.uPixels.value=renderer.getPixelRatio();fitBackground();}
  new ResizeObserver(resize).observe(canvas);resize();
  let dragging=false,px=0,downX=0,downY=0,pickHandler=null,toggleHandler=null;
  canvas.addEventListener('pointerdown',e=>{dragging=true;px=downX=e.clientX;downY=e.clientY;canvas.setPointerCapture(e.pointerId);});
@@ -112,7 +110,7 @@ export function createScene(canvas){
   for(let i=0;i<photos.length;i++){const p=photos[i];const focused=i===photoFocus,angle=p.a+turn;
    const tx=focused?0:Math.cos(angle)*6*(1-spread)+p.x*viewW*.83*spread,ty=focused?0:((i%4)-1.5)*3*(1-spread)+p.y*viewH*.82*spread,tz=focused?camera.position.z-12:Math.sin(angle)*5*(1-spread)+3*spread;
    p.g.position.lerp(scratch.set(tx,ty,tz),1-Math.exp(-dt*5));p.g.quaternion.copy(camera.quaternion);const sz=focused?Math.min(5.5,5.5*camera.aspect/p.ratio):1.3+spread*.7;p.g.scale.lerp(scratchScale.set(sz,sz,sz),1-Math.exp(-dt*5));}
-  composer.render();
+  renderer.render(scene,camera);
  }
  requestAnimationFrame(frame);
  return {is3D:true,onPick(fn){pickHandler=fn;},onToggle(fn){toggleHandler=fn;},setScattered(v){target=Number(v);if(!v)clearFocus();},rotateBy(d){targetTurn+=d;},setPhotos,focusPhoto,clearFocus};
