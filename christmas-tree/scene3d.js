@@ -17,7 +17,7 @@ export function createScene(canvas){
  }
  // Render directly: the scene-wide bloom was also blurring the backdrop, gifts and photographs.
  const rand=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
- const colors=[0xffc45b,0xff9f23,0xffdb82,0x80b762,0x29784e,0xbd3843,0xb89c62].map(c=>new T.Color(c));
+ const colors=[0xffcf66,0xffb32e,0xffe19a,0x80b762,0x29784e,0xbd3843,0xb89c62].map(c=>new T.Color(c));
  let spread=0,target=0,turn=0,targetTurn=0,last=0,t=0,photoFocus=-1,photos=[],photoVersion=0;
  let viewW=20,viewH=14;
  const uniforms={uSpread:{value:0},uTime:{value:0},uPixels:{value:1},uAspect:{value:1}};
@@ -25,7 +25,7 @@ export function createScene(canvas){
  for(let i=0;i<points;i++){
   const h=Math.pow(Math.random(),.78), a=rand(0,TAU), r=(.16+7.6*h)*(.86+.14*Math.cos(h*TAU*10))*Math.pow(Math.random(),.42);
   let x=Math.cos(a)*r,y=10.9-h*21.2,z=Math.sin(a)*r;
-  let q=Math.random();let color=colors[q<.24?4:q<.41?3:q<.66?0:q<.85?1:q<.97?2:q<.99?5:6];
+  let q=Math.random();let color=colors[q<.17?4:q<.31?3:q<.59?0:q<.86?1:q<.97?2:q<.99?5:6];
   if(i%6===0){const b=h*TAU*7.4+rand(-.12,.12),rr=.3+7.5*h;x=Math.cos(b)*rr;z=Math.sin(b)*rr;color=colors[i%12===0?0:2];}
   tree.set([x,y,z],i*3);cloud.set([rand(-1,1),rand(-1,1),rand(-9,8)],i*3);tints.set([color.r,color.g,color.b],i*3);sizes[i]=rand(.55,1.2)+Math.pow(Math.random(),7)*2.4;phases[i]=rand(0,TAU);
  }
@@ -40,13 +40,13 @@ export function createScene(canvas){
  }`,fragmentShader:`
  varying vec3 vTint;varying float vTwinkle;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
  float core=1.-smoothstep(.22,.62,r);float lamp=smoothstep(.30,.85,vTint.r);float halo=(1.-smoothstep(.32,1.,r))*(.10+.24*lamp);float a=(core*.91+halo)*vTwinkle;if(a<.028)discard;
- gl_FragColor=vec4(vTint*(.76+core*.32),a);
+ gl_FragColor=vec4(vTint*(.89+core*.30),a);
  #include <colorspace_fragment>
  }
  `});
  const sparkle=new T.Points(geo,mat);sparkle.frustumCulled=false;root.add(sparkle);
  // Separate warm-white fairy lights, with individually bounded halos instead of scene-wide bloom.
- const nLamps=mobile?1080:1800, lampTree=new Float32Array(nLamps*3),lampCloud=new Float32Array(nLamps*3),lampPhase=new Float32Array(nLamps),lampSize=new Float32Array(nLamps);
+ const nLamps=mobile?1550:2400, lampTree=new Float32Array(nLamps*3),lampCloud=new Float32Array(nLamps*3),lampPhase=new Float32Array(nLamps),lampSize=new Float32Array(nLamps);
  for(let i=0;i<nLamps;i++){
   const h=.025+.965*(i/(nLamps-1)),angle=h*TAU*9+rand(-.17,.17);
   const r=(.22+7.55*h)*(.96+.06*Math.cos(h*TAU*10))+rand(-.10,.10);
@@ -65,7 +65,7 @@ export function createScene(canvas){
  void main(){vec3 c=vec3(aCloud.x*max(15.,16.*uAspect),aCloud.y*15.,aCloud.z);
  c.xy+=vec2(sin(uTime*.38+aPhase),cos(uTime*.31+aPhase))*.45;
  vec4 mv=modelViewMatrix*vec4(mix(position,c,uSpread),1.);
- gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*245./max(12.,-mv.z),4.,20.);
+ gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uPixels*275./max(12.,-mv.z),4.,22.);
  vPulse=.66+.34*pow(.5+.5*sin(uTime*2.8+aPhase),2.);
  }`,fragmentShader:`
  varying float vPulse;
@@ -73,9 +73,9 @@ export function createScene(canvas){
  float core=1.-smoothstep(.11,.29,r);
  float glow=exp(-r*r*6.)*(1.-smoothstep(.70,1.,r));
  float rays=(exp(-p.x*35.)+exp(-p.y*35.))*(1.-smoothstep(.20,.85,r));
- float opacity=min(.98,core*.95+glow*.33+rays*.12)*vPulse;
+ float opacity=min(.98,core*.97+glow*.39+rays*.16)*vPulse;
  if(opacity<.018)discard;
- gl_FragColor=vec4(mix(vec3(1.,.24,.015),vec3(1.,.61,.16),smoothstep(.0,.85,core)),opacity);
+ gl_FragColor=vec4(mix(vec3(1.,.30,.018),vec3(1.,.74,.22),smoothstep(.0,.85,core)),opacity);
  #include <colorspace_fragment>
  }`});
  const lamps=new T.Points(lampGeo,lampMat);lamps.frustumCulled=false;lamps.renderOrder=3;root.add(lamps);
@@ -129,7 +129,7 @@ export function createScene(canvas){
   root.add(g);g.scale.setScalar(s);gifts.push({g,p:new T.Vector3(Math.cos(a)*r,-10.1+h*s*.48,Math.sin(a)*r),s,x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a});
  }
  const starShape=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,r=i%2?.48:1.1;let x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();
- const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xe7ac39,emissive:0xff991c,emissiveIntensity:.65,metalness:.7,roughness:.24}));star.position.set(0,11.5,0);root.add(star);
+ const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xe7ac39,emissive:0xff991c,emissiveIntensity:.9,metalness:.7,roughness:.24}));star.position.set(0,11.5,0);root.add(star);
  const glowCanvas=document.createElement('canvas');glowCanvas.width=glowCanvas.height=128;const gc=glowCanvas.getContext('2d');const grad=gc.createRadialGradient(64,64,0,64,64,64);grad.addColorStop(0,'rgba(255,225,150,.40)');grad.addColorStop(.22,'rgba(255,199,85,.21)');grad.addColorStop(.58,'rgba(255,174,55,.055)');grad.addColorStop(1,'rgba(255,174,55,0)');gc.fillStyle=grad;gc.fillRect(0,0,128,128);const glowTexture=new T.CanvasTexture(glowCanvas);glowTexture.colorSpace=T.SRGBColorSpace;const starGlow=new T.Sprite(new T.SpriteMaterial({map:glowTexture,transparent:true,depthWrite:false,opacity:.8,toneMapped:false}));starGlow.position.copy(star.position);starGlow.scale.set(4.3,4.3,1);root.add(starGlow);
  const base=new T.Group();scene.add(base);base.position.y=-10.7;
  for(let i=0;i<5;i++){const ring=new T.Mesh(new T.TorusGeometry(5.7+i*.7,.018,5,120),new T.MeshBasicMaterial({color:0xffc980,transparent:true,opacity:.25-i*.035}));ring.rotation.x=Math.PI/2;base.add(ring);}
