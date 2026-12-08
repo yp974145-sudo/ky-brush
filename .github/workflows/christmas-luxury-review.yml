@@ -1,0 +1,58 @@
+name: Review luxury Christmas scene
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-luxury-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render candidate in Chromium
+        run: |
+          set -eu
+          mkdir -p /tmp/xmas-luxury
+          npm install --prefix /tmp/xmas-luxury --no-audit --no-fund playwright@1.51.1
+          /tmp/xmas-luxury/node_modules/.bin/playwright install --with-deps chromium
+          sed -E -i 's@app\.js\?v=[0-9.]+@app-luxury.js?v=16@g' christmas-tree/index.html
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/xmas-server.log 2>&1 &
+          cat >/tmp/xmas-luxury/check.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox']});
+            try{
+              for(const viewport of [{width:390,height:844},{width:1280,height:720}]){
+                const ctx=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:viewport.width===390,permissions:['camera']});
+                const page=await ctx.newPage();const errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                page.on('console',m=>{if(m.type()==='error'&&/shader|webglprogram/i.test(m.text()))errors.push(m.text());});
+                await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+                await page.goto('http://127.0.0.1:8765/christmas-tree/',{waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#experience').dataset.renderer,undefined,{timeout:40000});
+                const state=await page.locator('#experience').getAttribute('data-edition');if(state!=='luxury')throw Error('Candidate not active');
+                await page.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:65000});
+                await page.waitForTimeout(1200);
+                await page.screenshot({path:'/tmp/xmas-luxury/tree-'+viewport.width+'.png'});
+                await page.evaluate(()=>document.querySelector('#toggle-scene').click());
+                await page.waitForTimeout(1400);
+                await page.screenshot({path:'/tmp/xmas-luxury/scatter-'+viewport.width+'.png'});
+                await page.evaluate(()=>document.querySelector('#next-photo').click());
+                await page.waitForTimeout(1300);
+                await page.screenshot({path:'/tmp/xmas-luxury/photo-'+viewport.width+'.png'});
+                console.log('RESULT',viewport.width,'camera ready, renderer luxury, errors',JSON.stringify(errors));if(errors.length)throw Error(errors.join('\n'));
+                await ctx.close();
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/xmas-luxury/check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: luxury-render-review
+          path: /tmp/xmas-luxury/*.png
+          if-no-files-found: ignore
