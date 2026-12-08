@@ -23,15 +23,18 @@ export function classifyHand(h){
  if((count>=3||reach>1.72)&&pinch>.45)return 'open';
  return null;
 }
-export async function createGestureDetector(preferCPU=false){
+export async function createGestureDetector(preferCPU=false,onProgress=()=>{}){
  let lastError;
  const timeout=(promise,ms)=>{let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('手势模型网络超时')),ms);})]).finally(()=>clearTimeout(timer));};
  for(const source of sources){
   try{
+   onProgress(source.model?'正在读取本站手势库':'正在尝试备用识别库');
    const {FilesetResolver,HandLandmarker}=await timeout(import(source.js),12000);
+   onProgress('正在检查 WASM 运行环境');
    const files=await timeout(FilesetResolver.forVisionTasks(source.wasm),12000);
    for(const delegate of (preferCPU?['CPU','GPU']:['GPU','CPU'])){
     try{
+     onProgress('正在初始化 '+delegate+' 手势模型');
      const detector=await timeout(HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:source.model||modelAssetPath,delegate},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.35}),22000);
      return {read(video,time){const h=detector.detectForVideo(video,time).landmarks?.[0];return {handVisible:!!h,gesture:classifyHand(h),x:h?1-h[9].x:null,y:h?h[9].y:null}},close(){detector.close()}};
     }catch(e){lastError=e;}
