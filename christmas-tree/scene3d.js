@@ -50,7 +50,7 @@ export function createScene(canvas){
  const ornamentN=mobile?300:650;
  const ornament=new T.InstancedMesh(new T.SphereGeometry(1,12,10),new T.MeshStandardMaterial({metalness:.78,roughness:.22,emissive:0xffb84f,emissiveIntensity:.08}),ornamentN);
  root.add(ornament);ornament.frustumCulled=false;ornament.instanceMatrix.setUsage(T.DynamicDrawUsage);
- const ornamentData=[],dummy=new T.Object3D();
+ const ornamentData=[],dummy=new T.Object3D(),scratch=new T.Vector3(),scratchScale=new T.Vector3();
  for(let i=0;i<ornamentN;i++){const h=rand(.13,1),a=rand(0,TAU),r=(.2+7.5*h)*rand(.85,1.04);
   ornamentData.push({p:new T.Vector3(Math.cos(a)*r,10.9-h*21.2,Math.sin(a)*r),s:rand(.085,.29),x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a:rand(0,TAU)});
   ornament.setColorAt(i,colors[[0,1,3,5,6][i%5]]);}
@@ -71,7 +71,16 @@ export function createScene(canvas){
  for(let i=0;i<1400;i++)snowArray.set([rand(-35,35),rand(-22,22),rand(-20,13)],i*3);
  snowGeo.setAttribute('position',new T.BufferAttribute(snowArray,3));
  const snow=new T.Points(snowGeo,new T.PointsMaterial({size:.055,color:0xd8f7ff,transparent:true,opacity:.65,depthWrite:false}));scene.add(snow);
- const loader=new T.TextureLoader(), cardGeo=new T.PlaneGeometry(1,1), ray=new T.Raycaster(),pointer=new T.Vector2();
+ const loader=new T.TextureLoader();
+ let backgroundTexture;
+ function fitBackground(){
+  if(!backgroundTexture?.image)return;
+  const ratio=backgroundTexture.image.width/backgroundTexture.image.height,a=camera.aspect;
+  backgroundTexture.repeat.set(Math.min(1,a/ratio),Math.min(1,ratio/a));
+  backgroundTexture.offset.set((1-backgroundTexture.repeat.x)/2,(1-backgroundTexture.repeat.y)/2);
+ }
+ loader.load('assets/aurora.webp',tex=>{tex.colorSpace=T.SRGBColorSpace;backgroundTexture=tex;scene.background=tex;fitBackground();},undefined,()=>{scene.background=new T.Color(0x071924);});
+ const cardGeo=new T.PlaneGeometry(1,1), ray=new T.Raycaster(),pointer=new T.Vector2();
  function setPhotos(items){
   const version=++photoVersion;photoFocus=-1;for(const p of photos){scene.remove(p.g);p.texture?.dispose();p.m.dispose();p.frameMat.dispose();}photos=[];
   items.forEach((item,i)=>{const g=new T.Group(),frameMat=new T.MeshBasicMaterial({color:0xffe8bc}),m=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});const frame=new T.Mesh(cardGeo,frameMat);frame.scale.set(1.12,1.2,1);g.add(frame);
@@ -82,22 +91,29 @@ export function createScene(canvas){
  }
  function focusPhoto(index){if(!photos.length)return false;photoFocus=(index+photos.length)%photos.length;target=1;return true;}
  function clearFocus(){photoFocus=-1;}
- function resize(){let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);composer.setSize(w,h);camera.aspect=w/h;camera.position.z=Math.max(36,39/Math.min(1,camera.aspect/.78));camera.updateProjectionMatrix();viewH=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.position.z;viewW=viewH*camera.aspect;uniforms.uAspect.value=camera.aspect;uniforms.uPixels.value=renderer.getPixelRatio();}
+ function resize(){let w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);composer.setSize(w,h);camera.aspect=w/h;camera.position.z=Math.max(36,39/Math.min(1,camera.aspect/.78));camera.updateProjectionMatrix();viewH=Math.tan(T.MathUtils.degToRad(camera.fov/2))*camera.position.z;viewW=viewH*camera.aspect;uniforms.uAspect.value=camera.aspect;uniforms.uPixels.value=renderer.getPixelRatio();fitBackground();}
  new ResizeObserver(resize).observe(canvas);resize();
- let dragging=false,px=0;
- canvas.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;canvas.setPointerCapture(e.pointerId);});
+ let dragging=false,px=0,downX=0,downY=0,pickHandler=null,toggleHandler=null;
+ canvas.addEventListener('pointerdown',e=>{dragging=true;px=downX=e.clientX;downY=e.clientY;canvas.setPointerCapture(e.pointerId);});
  canvas.addEventListener('pointermove',e=>{if(dragging){targetTurn+=(e.clientX-px)*.009;px=e.clientX;}});
  canvas.addEventListener('lostpointercapture',()=>dragging=false);
- canvas.addEventListener('dblclick',()=>{photoFocus=-1;target=1-target;});
+ canvas.addEventListener('pointerup',e=>{
+  dragging=false;if(Math.hypot(e.clientX-downX,e.clientY-downY)>8)return;
+  const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2);
+  ray.setFromCamera(pointer,camera);
+  const hits=ray.intersectObjects(photos.filter(p=>p.g.visible&&p.texture).map(p=>p.image));
+  if(hits.length){const i=photos.findIndex(p=>p.image===hits[0].object);if(i>=0)pickHandler?.(i);}
+ });
+ canvas.addEventListener('dblclick',()=>{toggleHandler?.();});
  function frame(now){requestAnimationFrame(frame);if(document.hidden)return;const dt=Math.min(.06,(now-(last||now))/1000);last=now;t+=dt;spread+=(target-spread)*(1-Math.exp(-dt*3.8));if(!dragging)targetTurn+=dt*.085;turn+=(targetTurn-turn)*(1-Math.exp(-dt*5));root.rotation.y=turn;uniforms.uTime.value=t;uniforms.uSpread.value=spread;
-  for(let i=0;i<ornamentData.length;i++){const d=ornamentData[i];dummy.position.copy(d.p).lerp(new T.Vector3(d.x*viewW*.87+Math.sin(t*.4+d.a)*.4,d.y*viewH*.9,d.z),spread);dummy.scale.setScalar(d.s*(1+spread*.38));dummy.rotation.set(t*.15+d.a,0,0);dummy.updateMatrix();ornament.setMatrixAt(i,dummy.matrix);}ornament.instanceMatrix.needsUpdate=true;
-  for(const d of gifts){d.g.position.copy(d.p).lerp(new T.Vector3(d.x*viewW*.85,d.y*viewH*.86+Math.cos(t*.55+d.a)*.7,d.z),spread);d.g.rotation.set(spread*Math.sin(t*.5+d.a),d.a+t*.45*spread,spread*.35*Math.cos(t*.4+d.a));d.g.scale.setScalar(d.s);}
+  for(let i=0;i<ornamentData.length;i++){const d=ornamentData[i];dummy.position.copy(d.p).lerp(scratch.set(d.x*viewW*.87+Math.sin(t*.4+d.a)*.4,d.y*viewH*.9,d.z),spread);dummy.scale.setScalar(d.s*(1+spread*.38));dummy.rotation.set(t*.15+d.a,0,0);dummy.updateMatrix();ornament.setMatrixAt(i,dummy.matrix);}ornament.instanceMatrix.needsUpdate=true;
+  for(const d of gifts){d.g.position.copy(d.p).lerp(scratch.set(d.x*viewW*.85,d.y*viewH*.86+Math.cos(t*.55+d.a)*.7,d.z),spread);d.g.rotation.set(spread*Math.sin(t*.5+d.a),d.a+t*.45*spread,spread*.35*Math.cos(t*.4+d.a));d.g.scale.setScalar(d.s);}
   star.scale.setScalar(Math.max(.001,1-spread*.95));star.rotation.y=t*.3;base.visible=spread<.65;snow.rotation.y=t*.025;
   for(let i=0;i<photos.length;i++){const p=photos[i];const focused=i===photoFocus,angle=p.a+turn;
    const tx=focused?0:Math.cos(angle)*6*(1-spread)+p.x*viewW*.83*spread,ty=focused?0:((i%4)-1.5)*3*(1-spread)+p.y*viewH*.82*spread,tz=focused?camera.position.z-12:Math.sin(angle)*5*(1-spread)+3*spread;
-   p.g.position.lerp(new T.Vector3(tx,ty,tz),1-Math.exp(-dt*5));p.g.quaternion.copy(camera.quaternion);const sz=focused?Math.min(5.5,5.5*camera.aspect/p.ratio):1.3+spread*.7;p.g.scale.lerp(new T.Vector3(sz,sz,sz),1-Math.exp(-dt*5));}
+   p.g.position.lerp(scratch.set(tx,ty,tz),1-Math.exp(-dt*5));p.g.quaternion.copy(camera.quaternion);const sz=focused?Math.min(5.5,5.5*camera.aspect/p.ratio):1.3+spread*.7;p.g.scale.lerp(scratchScale.set(sz,sz,sz),1-Math.exp(-dt*5));}
   composer.render();
  }
  requestAnimationFrame(frame);
- return {is3D:true,setScattered(v){target=Number(v);if(!v)clearFocus();},rotateBy(d){targetTurn+=d;},setPhotos,focusPhoto,clearFocus};
+ return {is3D:true,onPick(fn){pickHandler=fn;},onToggle(fn){toggleHandler=fn;},setScattered(v){target=Number(v);if(!v)clearFocus();},rotateBy(d){targetTurn+=d;},setPhotos,focusPhoto,clearFocus};
 }
