@@ -17,6 +17,8 @@ jobs:
           set -eu
           mkdir -p /tmp/hand22
           curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg -o /tmp/hand22/hand.jpg || curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o /tmp/hand22/hand.jpg
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
           ffmpeg -hide_banner -loglevel error -loop 1 -i /tmp/hand22/hand.jpg -vf 'scale=320:240:force_original_aspect_ratio=decrease,pad=320:240:(ow-iw)/2:(oh-ih)/2' -t 4 -r 15 -pix_fmt yuv420p -f yuv4mpegpipe /tmp/hand22/hand.y4m
           npm install --prefix /tmp/hand22 --no-audit --no-fund playwright@1.51.1
           /tmp/hand22/node_modules/.bin/playwright install --with-deps chromium
