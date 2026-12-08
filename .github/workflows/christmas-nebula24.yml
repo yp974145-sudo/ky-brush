@@ -1,0 +1,72 @@
+name: Verify Nebula V24 and repeated pinch
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-nebula24.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test using an actual hand photograph as the camera stream
+        run: |
+          set -eu
+          mkdir -p /tmp/nebula24
+          curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-assets/thumb_up.jpg -o /tmp/nebula24/hand.jpg || curl -fsSL --retry 3 https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/woman_hands.jpg -o /tmp/nebula24/hand.jpg
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -hide_banner -loglevel error -loop 1 -i /tmp/nebula24/hand.jpg -vf 'scale=320:240:force_original_aspect_ratio=decrease,pad=320:240:(ow-iw)/2:(oh-ih)/2' -t 4 -r 15 -pix_fmt yuv420p -f yuv4mpegpipe /tmp/nebula24/hand.y4m
+          npm install --prefix /tmp/nebula24 --no-audit --no-fund playwright@1.51.1
+          /tmp/nebula24/node_modules/.bin/playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/nebula24-server.log 2>&1 &
+          cat >/tmp/nebula24/test.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-video-capture=/tmp/nebula24/hand.y4m','--no-sandbox']});
+            try{
+              const ctx=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,permissions:['camera']});
+              const p=await ctx.newPage();
+              p.on('pageerror',e=>console.log('PAGEERROR',e.message));
+              await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+              await p.goto('http://127.0.0.1:8765/christmas-tree/nebula24-preview.html',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>document.querySelector('#experience').dataset.renderer==='webgl',undefined,{timeout:40000});
+              await p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:120000});
+              await p.waitForFunction(()=>Number(document.querySelector('.gesture-panel').dataset.handFrames)>2,undefined,{timeout:30000});
+              const details=()=>p.evaluate(()=>{const e=document.querySelector('.gesture-panel'),v=document.querySelector('#camera-feed');return {frames:e.dataset.inferenceCount,handFrames:e.dataset.handFrames,status:document.querySelector('#camera-status').textContent,scene:document.querySelector('#experience').dataset.scene,width:v.videoWidth,opacity:getComputedStyle(v).opacity};});
+              console.log('REAL_HAND_RECOGNITION',JSON.stringify(await details()));
+              await p.click('#camera-debug');await p.waitForFunction(()=>getComputedStyle(document.querySelector('#camera-feed')).opacity==='1');
+              await p.screenshot({path:'/tmp/nebula24/preview.png'});
+              await p.click('#camera-debug');await p.waitForFunction(()=>getComputedStyle(document.querySelector('#camera-feed')).opacity==='0');
+              console.log('PREVIEW_HIDDEN',JSON.stringify(await details()));
+              await ctx.close();
+              const c=await b.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+              const q=await c.newPage();const errors=[];q.on('pageerror',e=>errors.push(e.message));q.on('console',m=>{if(m.type()==='error'&&/shader|webgl/i.test(m.text()))errors.push(m.text());});
+              await q.addInitScript(()=>{navigator.permissions.query=async()=>({state:'prompt'});});
+              await q.route('**/app-nebula24.js?v=24',async r=>{const response=await r.fetch();await r.fulfill({response,body:(await response.text())+'\nwindow.__testInterpret=interpret;'});});
+              await q.goto('http://127.0.0.1:8765/christmas-tree/nebula24-preview.html',{waitUntil:'domcontentloaded'});
+              await q.waitForFunction(()=>typeof window.__testInterpret==='function'&&document.querySelector('#experience').dataset.renderer==='webgl',undefined,{timeout:40000});
+              const pose=async kind=>q.evaluate(kind=>{const p=Array.from({length:21},()=>({x:.5,y:.7,z:0}));p[0]={x:.5,y:.84,z:0};for(let k=0;k<4;k++){const b=5+k*4;for(let j=0;j<4;j++)p[b+j]={x:.39+k*.09,y:.67-j*.1,z:0};}p[4]=kind==='pinch'?{...p[8]}:{x:.19,y:.59,z:0};for(let i=0;i<3;i++)window.__testInterpret(p,performance.now()+i*150);},kind);
+              const focus=()=>q.locator('#scene').getAttribute('data-focused-photo');
+              await pose('open');await q.waitForFunction(()=>document.querySelector('#experience').dataset.scene==='scatter');await q.waitForTimeout(2800);await q.screenshot({path:'/tmp/nebula24/scatter.png'});
+              await pose('pinch');if(await focus()!=='0')throw Error('First pinch should focus 0');
+              await pose('pinch');if(await focus()!=='0')throw Error('Held pinch advanced');
+              await pose('open');if(await focus()!=='0')throw Error('Release cleared focus');
+              await pose('pinch');if(await focus()!=='1')throw Error('Second pinch should focus 1');
+              await q.waitForTimeout(1500);await q.screenshot({path:'/tmp/nebula24/second-photo.png'});
+              for(const expected of ['2','3','0']){await pose('open');await pose('pinch');if(await focus()!==expected)throw Error('Expected photo '+expected);}
+              console.log('PINCH_CYCLE_OK',await focus(),'SHADER_ERRORS',JSON.stringify(errors));if(errors.length)throw Error(errors.join('; '));
+              await c.close();
+            }finally{await b.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/nebula24/test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nebula24-review
+          path: /tmp/nebula24/*.png
+          if-no-files-found: ignore
