@@ -6,7 +6,7 @@ let scene;
 let canvas=byId('scene');
 const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
 try {
-  const {createScene}=await import('./scene3d.js?v=12');
+  const {createScene}=await import('./scene3d.js?v=13');
   scene=createScene(canvas);
   experience.dataset.renderer='webgl';
 } catch(error) {
@@ -258,14 +258,14 @@ sound.addEventListener('click', async () => {
 let cameraStream,detector,detectionFrame,retryTimer;
 let starting=false,leaving=false,userStopped=false,preferCPU=matchMedia('(pointer:coarse)').matches,errors=0,attempts=0;
 let lastTime=0,lastVideo=-1,candidate=null,frames=0,previous=null,lastAction=0,lastHandX=null;
-let session=0;
+let session=0,frameSource=cameraFeed,frameReader=null,frameCanvas=null,frameClock=0,frameGeneration=0;
 const panel=document.querySelector('.gesture-panel');
 cameraFeed.muted=true;cameraFeed.defaultMuted=true;cameraFeed.playsInline=true;cameraFeed.autoplay=true;
 function status(s){if(cameraStatus.textContent!==s)cameraStatus.textContent=s;}
 function cameraState(s){panel.dataset.cameraState=s;}
 function closeDetector(){try{detector?.close();}catch(e){console.warn(e);}detector=undefined;}
 function stopCamera(message='已关闭 · 点击开启'){
- session++;cancelAnimationFrame(detectionFrame);clearTimeout(retryTimer);closeDetector();
+ session++;frameGeneration++;try{frameReader?.cancel().catch(()=>{});}catch{}frameReader=null;frameSource=cameraFeed;cancelAnimationFrame(detectionFrame);clearTimeout(retryTimer);closeDetector();
  const old=cameraStream;cameraStream=undefined;old?.getTracks().forEach(t=>t.stop());
  cameraFeed.srcObject=null;candidate=previous=null;frames=0;lastVideo=-1;lastHandX=null;errors=0;
  toggleLabel(camera,false,'关闭摄像头','开启摄像头');cameraState('idle');status(message);
@@ -284,10 +284,10 @@ function scheduleRecovery(){
 function trackHand(time){
  if(!cameraStream||!detector||leaving||userStopped)return;
  detectionFrame=requestAnimationFrame(trackHand);
- if(time-lastTime<(preferCPU?90:65)||cameraFeed.readyState<2||!cameraFeed.videoWidth||cameraFeed.currentTime===lastVideo)return;
- lastTime=time;lastVideo=cameraFeed.currentTime;
+ if(time-lastTime<(preferCPU?90:65)||(frameSource===cameraFeed?(cameraFeed.readyState<2||!cameraFeed.videoWidth||cameraFeed.currentTime===lastVideo):(!frameClock||frameClock===lastVideo)))return;
+ lastTime=time;lastVideo=frameSource===cameraFeed?cameraFeed.currentTime:frameClock;
  try{
-  const {handVisible,gesture,x}=detector.read(cameraFeed,performance.now());errors=0;attempts=0;
+  const {handVisible,gesture,x}=detector.read(frameSource,performance.now());errors=0;attempts=0;
   if(gesture!==candidate){candidate=gesture;frames=1;}else frames++;
   if(!handVisible)lastHandX=null;
   if(frames>=2&&candidate!==previous&&time-lastAction>230){previous=candidate;if(candidate){react(candidate);lastAction=time;}}
@@ -303,14 +303,45 @@ async function acquireCamera(){
  try{return await navigator.mediaDevices.getUserMedia(constraints);}
  catch(e){if(['OverconstrainedError','ConstraintNotSatisfiedError','TypeError'].includes(e.name))return navigator.mediaDevices.getUserMedia({video:true,audio:false});throw e;}
 }
-function waitForVideo(){
- if(cameraFeed.readyState>=2&&cameraFeed.videoWidth)return Promise.resolve();
+function waitForVideo(ms=3500){
  return new Promise((resolve,reject)=>{
-  let timer;const cleanup=()=>{clearTimeout(timer);cameraFeed.removeEventListener('loadeddata',check);cameraFeed.removeEventListener('canplay',check);};
-  const check=()=>{if(cameraFeed.videoWidth&&cameraFeed.readyState>=2){cleanup();resolve();}};
-  cameraFeed.addEventListener('loadeddata',check);cameraFeed.addEventListener('canplay',check);
-  timer=setTimeout(()=>{cleanup();reject(new Error('视频帧尚未就绪'));},10000);check();
+  const start=performance.now();
+  const check=()=>{if(cameraFeed.readyState>=2&&cameraFeed.videoWidth&&cameraFeed.currentTime>0)resolve();
+  else if(performance.now()-start>=ms)reject(new Error('视频帧未就绪'));
+  else setTimeout(check,100);};check();
  });
+}
+async function prepareFrameSource(){
+ if(frameReader&&frameClock){frameSource=frameCanvas;return;}
+ frameSource=cameraFeed;cameraFeed.play()?.catch(()=>{});
+ try{await waitForVideo();return;}catch{}
+ const track=cameraStream?.getVideoTracks()[0];
+ if(!track)throw new Error('没有视频轨道');
+ const generation=++frameGeneration;
+ frameCanvas=document.createElement('canvas');frameCanvas.width=480;frameCanvas.height=360;
+ const ctx=frameCanvas.getContext('2d',{alpha:false});frameClock=0;
+ if(typeof MediaStreamTrackProcessor==='function'){
+  try{
+   frameReader=new MediaStreamTrackProcessor({track}).readable.getReader();
+   const reader=frameReader;
+   const first=await Promise.race([reader.read(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('读取视频轨道超时')),3500))]);
+   if(first.done||!first.value||generation!==frameGeneration){first.value?.close();throw new Error('没有视频帧');}
+   function draw(frame){try{ctx.drawImage(frame,0,0,480,360);frameClock++;}finally{frame.close();}}
+   draw(first.value);frameSource=frameCanvas;
+   (async()=>{try{while(generation===frameGeneration){const {done,value}=await reader.read();if(done)break;if(generation!==frameGeneration){value.close();break;}draw(value);}}catch(e){console.warn('Video track reader',e);}finally{if(frameReader===reader)frameReader=null;try{reader.releaseLock();}catch{}}})();
+   return;
+  }catch(e){try{frameReader?.cancel().catch(()=>{});}catch{}frameReader=null;console.warn(e);}
+ }
+ if(typeof ImageCapture==='function'){
+  try{
+   const capture=new ImageCapture(track);
+   async function grab(){const image=await capture.grabFrame();try{if(generation===frameGeneration){ctx.drawImage(image,0,0,480,360);frameClock++;}}finally{image.close();}}
+   await Promise.race([grab(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('抓帧超时')),3500))]);
+   frameSource=frameCanvas;
+   const loop=async()=>{if(generation!==frameGeneration||!cameraStream)return;try{await grab();}catch(e){console.warn(e);}if(generation===frameGeneration)setTimeout(loop,90);};loop();return;
+  }catch(e){console.warn(e);}
+ }
+ throw new Error('浏览器未提供可读取的摄像头画面');
 }
 async function startCamera(){
  if(starting||leaving||userStopped||(cameraStream&&detector))return;
@@ -328,18 +359,11 @@ async function startCamera(){
    track?.addEventListener('ended',()=>{if(cameraStream!==stream)return;stopCamera('摄像头断开 · 点击重新开启');});
   }
   status('摄像头已授权 · 正在启动');
-  // Some mobile browsers leave play() pending even after camera permission is granted.
-  const playResult=cameraFeed.play();
-  if(playResult?.catch)playResult.catch(e=>console.warn('Video playback:',e));
-  try{await waitForVideo();}catch(e){
-   cameraFeed.pause();cameraFeed.srcObject=null;cameraFeed.srcObject=cameraStream;
-   cameraFeed.play()?.catch(err=>console.warn('Video retry:',err));
-   await waitForVideo();
-  }
+  await prepareFrameSource();
   if(token!==session||leaving||userStopped)return;
   toggleLabel(camera,true,'关闭摄像头','开启摄像头');
   status('摄像头已开启 · 加载手势模型');
-  const {createGestureDetector}=await import('./gestures.js?v=11');
+  const {createGestureDetector}=await import('./gestures.js?v=13');
   const loaded=await createGestureDetector(preferCPU);
   if(token!==session||leaving||userStopped){loaded.close();return;}
   detector=loaded;lastVideo=-1;lastTime=0;errors=0;cameraState('ready');status('手势已开启 · 请伸手');
@@ -354,13 +378,13 @@ async function startCamera(){
    else if(e.name==='NotReadableError'||e.name==='AbortError')status('摄像头被占用 · 关闭其他应用后重试');
    else status('摄像头启动失败 · 点此重试');
   }else{
-   status(cameraFeed.readyState<2||!cameraFeed.videoWidth?'摄像头已授权 · 视频未就绪，点击重试':'摄像头已开 · 模型加载失败，点击重试');
+   status(frameSource===cameraFeed&&(cameraFeed.readyState<2||!cameraFeed.videoWidth||!cameraFeed.currentTime)?'已授权但没有视频帧 · 请用Chrome重试':'摄像头已开 · 模型加载失败，点击重试');
    if(++attempts<=2){preferCPU=true;retryTimer=setTimeout(startCamera,2000);}
   }
  }finally{clearTimeout(permissionTimer);starting=false;}
 }
 function activate(){
- if(starting)return;
+ if(starting){cameraFeed.play()?.catch(()=>{});return;}
  if(cameraStream&&detector){userStopped=true;stopCamera();return;}
  userStopped=false;attempts=0;startCamera();
 }
@@ -372,5 +396,5 @@ async function resumeIfGranted(){
 }
 window.addEventListener('pagehide',()=>{leaving=true;stopCamera();});
 window.addEventListener('pageshow',()=>{leaving=false;resumeIfGranted();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cameraStream)cameraFeed.play().catch(()=>{});});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cameraStream)cameraFeed.play()?.catch(()=>{});});
 cameraState('idle');status('轻触开启手势 · 仅本机识别');resumeIfGranted();
