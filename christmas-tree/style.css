@@ -410,3 +410,5 @@ kbd { font: 10px system-ui, sans-serif; border: 1px solid var(--line); border-ra
 
 /* Keep a genuine video layout size for mobile decoder compatibility, with no visible preview. */
 #camera-feed,#camera-feed[hidden]{width:160px!important;height:120px!important;max-height:none!important;opacity:.001!important;z-index:-5!important;pointer-events:none!important}
+
+.render-warning{position:absolute;z-index:5;left:14px;bottom:18px;color:#f2ce89;background:#132423e8;border:1px solid #b58e4c;border-radius:20px;padding:7px 10px;font-size:11px;max-width:45%}
