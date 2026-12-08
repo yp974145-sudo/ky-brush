@@ -1,0 +1,46 @@
+name: Verify Christmas camera and local model
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-camera-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test actual camera pipeline and MediaPipe inference
+        run: |
+          set -eu
+          mkdir -p /tmp/christmas-camera
+          npm install --prefix /tmp/christmas-camera --no-audit --no-fund playwright@1.51.1
+          /tmp/christmas-camera/node_modules/.bin/playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/christmas-server.log 2>&1 &
+          cat >/tmp/christmas-camera/test.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox']});
+            try{
+              const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,permissions:['camera']});
+              const page=await context.newPage();
+              page.on('pageerror',e=>console.log('PAGE ERROR:',e.message));
+              page.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.type()+':',m.text().slice(0,500));});
+              page.on('requestfailed',r=>console.log('REQUEST FAILED:',r.url(),r.failure()?.errorText));
+              await page.route('**/*',route=>route.request().url().startsWith('http://127.0.0.1:8765/')?route.continue():route.abort());
+              await page.goto('http://127.0.0.1:8765/christmas-tree/',{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>document.querySelector('#experience').dataset.renderer==='webgl',undefined,{timeout:40000});
+              await page.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:65000});
+              await page.waitForTimeout(2200);
+              const result=await page.evaluate(()=>({renderer:document.querySelector('#experience').dataset.renderer,status:document.querySelector('#camera-status').textContent,videoWidth:document.querySelector('#camera-feed').videoWidth,live:document.querySelector('#camera-feed').srcObject?.getVideoTracks()[0]?.readyState,state:document.querySelector('.gesture-panel').dataset.cameraState}));
+              console.log('CAMERA_RESULT',JSON.stringify(result));
+              if(result.state!=='ready'||result.live!=='live'||!result.videoWidth)throw Error('Camera verification failed');
+              await page.click('#camera');
+              await page.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='idle',undefined,{timeout:5000});
+              console.log('Camera pipeline, local model startup and camera stop verified');
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/christmas-camera/test.cjs
