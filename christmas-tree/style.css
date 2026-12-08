@@ -397,3 +397,13 @@ kbd { font: 10px system-ui, sans-serif; border: 1px solid var(--line); border-ra
 .photo-dialog::backdrop{background:#05132126;backdrop-filter:none}
 .photo-card{box-shadow:0 0 20px #ffedb8bb,0 0 42px #ffc97255}
 @media(max-width:650px){.masthead{height:calc(48px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}.letter{top:calc(58px + env(safe-area-inset-top));left:18px}.gesture-panel{bottom:calc(15px + env(safe-area-inset-bottom));right:12px}}
+
+/* Visible permission entry; the actual video remains playing but has no visible preview. */
+#camera-feed,#camera-feed[hidden]{display:block!important;position:fixed!important;left:0!important;top:0!important;width:2px!important;height:2px!important;opacity:.001!important;clip-path:none!important;pointer-events:none!important}
+.gesture-panel{cursor:pointer;min-height:40px;max-width:calc(100% - 28px);touch-action:manipulation}
+.gesture-heading{grid-template-columns:minmax(0,1fr) 32px;gap:8px}
+.gesture-heading p{font-size:11px;line-height:1.5}
+.camera-button{width:32px;height:32px}
+.gesture-panel[data-camera-state="idle"],.gesture-panel[data-camera-state="error"]{border:1px solid #d8bd7a88;background:#102b29db}
+.gesture-panel[data-camera-state="ready"]{background:#06172566}
+.gesture-panel[data-camera-state="ready"] .camera-button{color:#b4f3c3;border-color:#6fcf8e66}
