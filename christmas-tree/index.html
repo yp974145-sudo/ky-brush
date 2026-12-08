@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#071815">
   <meta name="description" content="极光下的互动圣诞树。散开星光，把想念挂在树上。">
   <title>冬夜来信 · Merry Christmas</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script type="module" src="app.js?v=3"></script>
 </head>
 <body>
   <main class="experience" id="experience" data-scene="tree">
@@ -52,13 +52,13 @@
         <span class="gesture-icon" aria-hidden="true">✧</span>
         <div>
           <h2 id="gesture-title">手势控制</h2>
-          <p id="camera-status" role="status">等待开启摄像头</p>
+          <p id="camera-status" role="status">正在开启摄像头</p>
         </div>
         <button id="camera" type="button" class="icon-button camera-button" aria-label="开启摄像头" title="开启摄像头" aria-pressed="false">
           <span class="symbol symbol-camera" aria-hidden="true"></span>
         </button>
       </div>
-      <video id="camera-feed" autoplay muted playsinline hidden aria-label="摄像头预览"></video>
+      <video id="camera-feed" autoplay muted playsinline webkit-playsinline aria-hidden="true"></video>
       <div class="gesture-legend">
         <span>张开 <b>散开</b></span>
         <span>握拳 <b>聚合</b></span>
