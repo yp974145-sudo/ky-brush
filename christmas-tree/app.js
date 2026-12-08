@@ -1,4 +1,4 @@
-import { createScene } from './scene.js';
+import { createScene } from './scene.js?v=3';
 
 const byId = (id) => document.getElementById(id);
 const experience = byId('experience');
@@ -238,107 +238,77 @@ sound.addEventListener('click', async () => {
   }
 });
 
-let cameraStream;
-let detector;
-let detectionFrame;
-let lastFrameTime = 0;
-let lastVideoTime = -1;
-let candidate = null;
-let candidateFrames = 0;
-let previousGesture = null;
-
-function stopCamera(status = '等待开启摄像头') {
-  cancelAnimationFrame(detectionFrame);
-  cameraStream?.getTracks().forEach((track) => track.stop());
-  cameraStream = undefined;
-  cameraFeed.srcObject = null;
-  cameraFeed.hidden = true;
-  cameraStatus.textContent = status;
-  toggleLabel(camera, false, '关闭摄像头', '开启摄像头');
-  candidate = previousGesture = null;
-  candidateFrames = 0;
-  lastFrameTime = 0;
-  lastVideoTime = -1;
+let cameraStream, detector, detectionFrame, retryTimer;
+let starting=false, leaving=false, userStopped=false, errors=0, lastTime=0, lastVideo=-1;
+let candidate=null, frames=0, previous=null, lastAction=0, lastHandX=null;
+function status(s){if(cameraStatus.textContent!==s)cameraStatus.textContent=s;}
+function stopCamera(message='摄像头已关闭'){
+ cancelAnimationFrame(detectionFrame);clearTimeout(retryTimer);
+ cameraStream?.getTracks().forEach(t=>t.stop());cameraStream=undefined;
+ cameraFeed.srcObject=null;detector?.close();detector=undefined;
+ candidate=previous=null;frames=0;lastVideo=-1;lastHandX=null;errors=0;
+ toggleLabel(camera,false,'关闭摄像头','开启摄像头');status(message);
 }
-
-function reactToGesture(gesture) {
-  if (gesture === 'open') {
-    if (dialog.open) dialog.close();
-    setScene(true);
-  } else if (gesture === 'fist') {
-    setScene(false);
-  } else if (gesture === 'pinch' && scattered) {
-    showPhoto(dialog.open ? currentPhoto + 1 : currentPhoto);
-  }
+function react(gesture){
+ if(gesture==='open'){if(dialog.open)dialog.close();setScene(true);}
+ else if(gesture==='fist'){if(dialog.open)dialog.close();setScene(false);}
+ else if(gesture==='pinch'){if(!scattered)setScene(true);showPhoto(dialog.open?currentPhoto+1:currentPhoto);}
 }
-
-function trackHand(time) {
-  if (!cameraStream) return;
-  detectionFrame = requestAnimationFrame(trackHand);
-  if (time - lastFrameTime < 90 || cameraFeed.readyState < 2 || cameraFeed.currentTime === lastVideoTime) return;
-  lastFrameTime = time;
-  lastVideoTime = cameraFeed.currentTime;
-  try {
-    const { handVisible, gesture } = detector.read(cameraFeed, time);
-    if (gesture !== candidate) {
-      candidate = gesture;
-      candidateFrames = 1;
-    } else {
-      candidateFrames++;
-    }
-
-    if (candidateFrames >= 3 && candidate !== previousGesture) {
-      previousGesture = candidate;
-      if (candidate) reactToGesture(candidate);
-    }
-    const labels = { open: '已识别 · 张开', fist: '已识别 · 握拳', pinch: '已识别 · 捏合' };
-    const status = labels[previousGesture] || (handVisible ? '手部已入镜' : '请将一只手放入画面');
-    if (cameraStatus.textContent !== status) cameraStatus.textContent = status;
-  } catch {
-    stopCamera('识别中断，可以重新开启');
-    detector?.close();
-    detector = undefined;
+function trackHand(time){
+ if(!cameraStream||!detector)return;
+ detectionFrame=requestAnimationFrame(trackHand);
+ if(time-lastTime<65||cameraFeed.readyState<2||cameraFeed.currentTime===lastVideo)return;
+ lastTime=time;lastVideo=cameraFeed.currentTime;
+ try{
+  const {handVisible,gesture,x}=detector.read(cameraFeed,time);errors=0;
+  if(gesture!==candidate){candidate=gesture;frames=1;}else frames++;
+  if(!handVisible){lastHandX=null;}
+  if(frames>=2&&candidate!==previous&&time-lastAction>280){
+   previous=candidate;if(candidate){react(candidate);lastAction=time;}
   }
+  if(handVisible&&x!=null&&scattered&&!dialog.open&&gesture==='open'){
+    if(lastHandX!=null)scene.rotateBy?.((x-lastHandX)*3.8);
+    lastHandX=x;
+  }else lastHandX=null;
+  const labels={open:'张开 · 星光散开',fist:'握拳 · 圣诞树聚合',pinch:'捏合 · 回忆照片'};
+  status(labels[gesture]||(handVisible?'已检测到手部':'摄像头已开启 · 请伸手'));
+ }catch(e){
+  console.warn('Hand tracking frame:',e);
+  if(++errors>=15){cancelAnimationFrame(detectionFrame);detector?.close();detector=undefined;status('正在恢复识别…');retryTimer=setTimeout(startCamera,1200);}
+ }
 }
-
-camera.addEventListener('click', async () => {
-  if (cameraStream) {
-    stopCamera();
-    return;
+async function startCamera(){
+ if(starting||leaving||userStopped||(cameraStream&&detector))return;
+ if(!navigator.mediaDevices?.getUserMedia){status('请使用 HTTPS 浏览器');return;}
+ starting=true;camera.disabled=true;clearTimeout(retryTimer);
+ try{
+  if(!cameraStream){
+   status('请允许摄像头权限');
+   cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}},audio:false});
+   if(leaving||userStopped){stopCamera();return;}
+   const track=cameraStream.getVideoTracks()[0];
+   track.addEventListener('ended',()=>{if(!leaving&&!userStopped){stopCamera('摄像头断开 · 正在恢复');retryTimer=setTimeout(startCamera,1500);}});
+   cameraFeed.srcObject=cameraStream;cameraFeed.hidden=false;
   }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    cameraStatus.textContent = '当前页面无法使用摄像头';
-    return;
-  }
-  camera.disabled = true;
-  cameraStatus.textContent = '正在请求摄像头权限';
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
-      audio: false,
-    });
-    cameraFeed.srcObject = cameraStream;
-    await cameraFeed.play();
-    cameraFeed.hidden = false;
-    cameraStatus.textContent = '正在加载手势识别';
-    if (!detector) {
-      const { createGestureDetector } = await import('./gestures.js');
-      detector = await createGestureDetector();
-    }
-    toggleLabel(camera, true, '关闭摄像头', '开启摄像头');
-    cameraStatus.textContent = '请将一只手放入画面';
-    cameraStream.getVideoTracks()[0].addEventListener('ended', () => stopCamera('摄像头已断开'));
-    detectionFrame = requestAnimationFrame(trackHand);
-  } catch (error) {
-    const message = error.name === 'NotAllowedError' ? '摄像头权限未开启'
-      : error.name === 'NotFoundError' ? '未找到可用摄像头'
-      : '无法启动手势，可重试';
-    stopCamera(message);
-  } finally {
-    camera.disabled = false;
-  }
+  await cameraFeed.play();
+  status('正在加载手势模型…');
+  if(!detector){const {createGestureDetector}=await import('./gestures.js?v=3');detector=await createGestureDetector();}
+  if(leaving||userStopped){stopCamera();return;}
+  toggleLabel(camera,true,'关闭摄像头','开启摄像头');status('摄像头已开启 · 请伸手');
+  lastTime=0;lastVideo=-1;errors=0;cancelAnimationFrame(detectionFrame);
+  detectionFrame=requestAnimationFrame(trackHand);
+ }catch(e){
+  console.warn('Camera startup:',e);
+  if(e.name==='NotAllowedError'||e.name==='SecurityError'){status('请授权摄像头 · 点击重试');}
+  else if(e.name==='NotFoundError'){status('未找到摄像头');}
+  else {status('手势加载失败 · 自动重试');if(!leaving&&!userStopped)retryTimer=setTimeout(startCamera,4000);}
+ }finally{starting=false;camera.disabled=false;}
+}
+camera.addEventListener('click',()=>{
+ if(cameraStream&&detector){userStopped=true;stopCamera();}
+ else{userStopped=false;startCamera();}
 });
-
-window.addEventListener('pagehide', () => {
-  if (cameraStream) stopCamera();
-});
+document.addEventListener('pointerdown',()=>{if(!userStopped&&!cameraStream&&!starting)startCamera();},{passive:true});
+window.addEventListener('pagehide',()=>{leaving=true;stopCamera();});
+window.addEventListener('pageshow',()=>{leaving=false;if(!userStopped)startCamera();});
+startCamera();
