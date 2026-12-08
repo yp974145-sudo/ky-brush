@@ -1,0 +1,36 @@
+/* Starlight: a restrained, luminous Christmas-card composition. */
+.masthead{inset:0 clamp(18px,3.3vw,48px) auto;height:68px}
+.brand{font-size:13px;letter-spacing:.16em;color:#f3dfb7}
+.brand-mark{width:30px;height:30px;font-size:22px;text-shadow:0 0 12px #ffca65}
+.brand-en{font-size:7px;letter-spacing:.22em}
+.utilities .icon-button{width:36px;height:36px}
+.letter{left:clamp(18px,3.3vw,48px);top:clamp(88px,15vh,125px);width:min(28vw,360px);max-width:none;right:auto;text-align:left}
+.letter .eyebrow{display:flex;align-items:center;gap:8px;justify-content:flex-start;margin:0 0 15px;color:#d7ba7b;font:9px/1.4 system-ui,sans-serif;letter-spacing:.25em;text-transform:uppercase}
+.letter .eyebrow span{display:inline-block;width:23px;height:1px;background:linear-gradient(90deg,transparent,#eacb82)}
+.letter h1{font-family:'Instrument Serif',Georgia,serif;font-size:clamp(50px,5.8vw,82px);font-weight:400;letter-spacing:-.045em;line-height:.86;white-space:normal;margin:0;color:#ffe8b3;text-shadow:0 0 22px #c5934d33}
+.letter h1 .title-merry,.letter h1 em{display:block}
+.letter h1 em{font-size:1.05em;padding-bottom:.12em;background:linear-gradient(165deg,#fff9dd 10%,#fbe0a6 48%,#daa34f 92%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 12px #c795483b)}
+.letter h1 .title-star{font-family:Georgia,serif;font-size:.36em;vertical-align:top;letter-spacing:0;color:#ffdf8c;display:inline-block;margin-left:4px;text-shadow:0 0 9px #ffe7a5}
+.letter .dedication{display:block;margin:22px 0 15px;color:#f3e4ca;font:13px/1.85 'Songti SC','Noto Serif CJK SC','Microsoft YaHei',serif;letter-spacing:.10em}
+.letter .dedication small{display:block;color:#b9c6be;letter-spacing:.12em;font:10px/1.5 'Instrument Serif',Georgia,serif;margin-top:7px}
+.letter .actions{margin-top:12px}
+.actions #add-photos{height:32px;padding:0 13px;border:1px solid #b8a27066;color:#efdcb1;border-radius:20px;background:#091b19a6;font-size:10px;letter-spacing:.06em}
+.letter .divider-star{color:#e7bd76;font-size:13px;letter-spacing:.25em;margin:14px 0 0;opacity:.8}
+.wish-signature{position:absolute;left:clamp(18px,3.3vw,48px);bottom:23px;z-index:2;color:#efdcb5;pointer-events:none;font:italic 15px/1.25 'Instrument Serif',Georgia,serif;letter-spacing:.06em;text-shadow:0 2px 8px #081710}
+.wish-signature small{display:block;margin-top:5px;font:8px/1.4 system-ui,sans-serif;letter-spacing:.25em;color:#abbab6}
+.experience[data-scene="scatter"] .letter{opacity:.86}
+@media(max-width:650px){
+.masthead{inset:0 18px auto;height:calc(52px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top)}
+.brand{font-size:11px}.brand-mark{width:25px;height:25px;font-size:19px}.brand-en{font-size:6px}
+.utilities .icon-button{width:32px;height:32px}
+.letter{top:calc(65px + env(safe-area-inset-top));left:19px;width:calc(100% - 38px)}
+.letter .eyebrow{font-size:8px;letter-spacing:.20em;margin-bottom:7px}
+.letter h1{font-size:clamp(32px,10vw,43px);line-height:1;white-space:nowrap}
+.letter h1 .title-merry,.letter h1 em{display:inline}
+.letter h1 .title-merry{margin-right:.12em}
+.letter .dedication{font-size:11px;letter-spacing:.035em;line-height:1.55;margin:7px 0 7px}
+.letter .dedication small,.letter .divider-star{display:none}
+.letter .actions{margin-top:6px}.actions #add-photos{height:27px;font-size:10px}
+.wish-signature{left:18px;bottom:calc(19px + env(safe-area-inset-bottom));font-size:12px;max-width:38%}
+.wish-signature small{font-size:6px;letter-spacing:.12em}
+}
