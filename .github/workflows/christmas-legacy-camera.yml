@@ -1,0 +1,81 @@
+name: Verify and publish legacy Christmas camera
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-legacy-camera.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned legacy recognition engine
+        run: |
+          set -eu
+          mkdir -p /tmp/vision21 christmas-tree/vendor/vision-0.10.21/wasm
+          curl -fsSL --retry 3 https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-0.10.21.tgz -o /tmp/vision21.tgz
+          tar -xzf /tmp/vision21.tgz -C /tmp/vision21
+          cp /tmp/vision21/package/vision_bundle.mjs christmas-tree/vendor/vision-0.10.21/
+          cp /tmp/vision21/package/wasm/* christmas-tree/vendor/vision-0.10.21/wasm/
+          if [ -f /tmp/vision21/package/LICENSE ]; then cp /tmp/vision21/package/LICENSE christmas-tree/vendor/vision-0.10.21/; fi
+          test -s christmas-tree/vendor/hand_landmarker.task
+      - name: Verify real local inference, first tap and restart
+        run: |
+          set -eu
+          mkdir -p /tmp/legacy-check
+          npm install --prefix /tmp/legacy-check --no-audit --no-fund playwright@1.51.1
+          /tmp/legacy-check/node_modules/.bin/playwright install --with-deps chromium
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/legacy-server.log 2>&1 &
+          cat >/tmp/legacy-check/test.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox']});
+            try {
+              const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,permissions:['camera']});
+              const p=await ctx.newPage();
+              const errors=[];
+              p.on('pageerror',e=>errors.push(e.message));
+              p.on('console',m=>{if(m.type()==='error')console.log('CONSOLE',m.text().slice(0,300))});
+              await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+              await p.addInitScript(()=>{const q=navigator.permissions.query.bind(navigator.permissions);navigator.permissions.query=o=>o.name==='camera'?Promise.reject(new Error('Permission query unsupported')):q(o);});
+              await p.goto('http://127.0.0.1:8765/christmas-tree/legacy-camera-preview.html',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>document.querySelector('#experience').dataset.renderer==='webgl',undefined,{timeout:40000});
+              await p.touchscreen.tap(190,420);
+              const ready=()=>p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:120000});
+              const count=()=>p.locator('.gesture-panel').evaluate(e=>Number(e.dataset.inferenceCount||0));
+              await ready();const firstCount=await count();
+              await p.waitForFunction(n=>Number(document.querySelector('.gesture-panel').dataset.inferenceCount)>n+2,firstCount,{timeout:20000});
+              const snapshot=()=>p.evaluate(()=>{const v=document.querySelector('#camera-feed');return {state:document.querySelector('.gesture-panel').dataset.cameraState,count:Number(document.querySelector('.gesture-panel').dataset.inferenceCount),width:v.videoWidth,height:v.videoHeight,track:v.srcObject?.getVideoTracks()[0]?.readyState,opacity:getComputedStyle(v).opacity,caption:document.querySelector('.dedication').textContent};});
+              const first=await snapshot();console.log('LEGACY_FIRST',JSON.stringify(first));
+              if(first.track!=='live'||!first.width||first.opacity!=='0'||!first.caption.includes('好朋友做的圣诞树'))throw Error('Bad video state');
+              await p.screenshot({path:'/tmp/legacy-check/tree-390.png'});
+              await p.click('#camera');await p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='idle',undefined,{timeout:5000});
+              if(await p.locator('#camera-feed').evaluate(v=>v.srcObject!==null))throw Error('Camera not released');
+              await p.click('#camera');await ready();
+              const prev=await count();await p.waitForFunction(n=>Number(document.querySelector('.gesture-panel').dataset.inferenceCount)>n+2,prev,{timeout:20000});
+              console.log('LEGACY_RESTART',JSON.stringify(await snapshot()),JSON.stringify(errors));
+              if(errors.length)throw Error(errors.join('\n'));
+              await ctx.close();
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/legacy-check/test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-camera-review
+          path: /tmp/legacy-check/*.png
+          if-no-files-found: ignore
+      - name: Publish verified legacy camera on original page
+        run: |
+          set -eu
+          grep -q 'app-camera20.js?v=20' christmas-tree/index.html
+          cp christmas-tree/legacy-camera-preview.html christmas-tree/index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add christmas-tree/vendor/vision-0.10.21 christmas-tree/index.html
+          git commit -m 'Publish verified original-style camera V21 with MediaPipe 0.10.21'
+          git push
