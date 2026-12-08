@@ -1,0 +1,36 @@
+name: Install Christmas hand tracking assets
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-local-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download pinned public MediaPipe assets
+        run: |
+          set -eu
+          mkdir -p christmas-tree/vendor/wasm
+          cd christmas-tree/vendor
+          curl --fail --location --retry 3 https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-0.10.3.tgz -o /tmp/vision.tgz
+          tar -xzf /tmp/vision.tgz -C /tmp
+          cp /tmp/package/vision_bundle.mjs .
+          cp /tmp/package/wasm/* wasm/
+          if [ -f /tmp/package/LICENSE ]; then cp /tmp/package/LICENSE .; fi
+          curl --fail --location --retry 3 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task -o hand_landmarker.task
+          test -s hand_landmarker.task
+          test -s wasm/vision_wasm_internal.wasm
+      - name: Commit only Christmas dependencies
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add christmas-tree/vendor
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Vendor local Christmas MediaPipe model and WASM'
+          git pull --rebase
+          git push
