@@ -6,7 +6,7 @@ let scene;
 let canvas=byId('scene');
 const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
 try {
-  const {createScene}=await import('./scene3d.js?v=4');
+  const {createScene}=await import('./scene3d.js?v=5');
   scene=createScene(canvas);
   experience.dataset.renderer='webgl';
 } catch(error) {
@@ -127,6 +127,8 @@ async function loadPhoto(file) {
 }
 
 photoField.inert = true;
+scene.onPick?.(showPhoto);
+scene.onToggle?.(()=>setScene(!scattered));
 renderCards();
 mobile.addEventListener('change', renderCards);
 
@@ -254,7 +256,7 @@ sound.addEventListener('click', async () => {
 });
 
 let cameraStream, detector, detectionFrame, retryTimer;
-let starting=false, leaving=false, userStopped=false, errors=0, lastTime=0, lastVideo=-1;
+let starting=false, leaving=false, userStopped=false, preferCPU=false, errors=0, lastTime=0, lastVideo=-1;
 let candidate=null, frames=0, previous=null, lastAction=0, lastHandX=null;
 function status(s){if(cameraStatus.textContent!==s)cameraStatus.textContent=s;}
 function stopCamera(message='摄像头已关闭'){
@@ -289,7 +291,7 @@ function trackHand(time){
   status(labels[gesture]||(handVisible?'已检测到手部':'摄像头已开启 · 请伸手'));
  }catch(e){
   console.warn('Hand tracking frame:',e);
-  if(++errors>=15){cancelAnimationFrame(detectionFrame);detector?.close();detector=undefined;status('正在恢复识别…');retryTimer=setTimeout(startCamera,1200);}
+  if(++errors>=15){preferCPU=true;cancelAnimationFrame(detectionFrame);detector?.close();detector=undefined;status('正在恢复识别…');retryTimer=setTimeout(startCamera,1200);}
  }
 }
 async function startCamera(){
@@ -307,7 +309,7 @@ async function startCamera(){
   }
   await cameraFeed.play();
   status('正在加载手势模型…');
-  if(!detector){const {createGestureDetector}=await import('./gestures.js?v=3');detector=await createGestureDetector();}
+  if(!detector){const {createGestureDetector}=await import('./gestures.js?v=5');detector=await createGestureDetector(preferCPU);}
   if(leaving||userStopped){stopCamera();return;}
   toggleLabel(camera,true,'关闭摄像头','开启摄像头');status('摄像头已开启 · 请伸手');
   lastTime=0;lastVideo=-1;errors=0;cancelAnimationFrame(detectionFrame);
