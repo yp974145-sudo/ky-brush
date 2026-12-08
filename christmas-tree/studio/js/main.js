@@ -11,7 +11,6 @@ import { initGestures } from './gestures.js';
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { particleSystem } from './particle.js';
-import { initAurora, updateAurora } from './aurora.js';
 import { initMusic } from './music.js';
 
 function boot() {
@@ -28,7 +27,6 @@ function boot() {
     createTree();
     createDust();
     createSnow();
-    initAurora();
     initPhotos();
     initUI();
 
@@ -73,7 +71,6 @@ function animate() {
     updateParticles(dt, STATE.mode, STATE.focusTarget);
     updateSnow(dt);
     updateStar();
-    updateAurora(dt);
 
     controls.update();
     composer.render();

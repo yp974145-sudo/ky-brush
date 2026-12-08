@@ -22,7 +22,7 @@ export function createTree() {
     ]);
 
     const geo = {
-        sphere: new THREE.SphereGeometry(0.5, 14, 12),
+        sphere: new THREE.SphereGeometry(0.5, 32, 32),
         box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
         cane: new THREE.TubeGeometry(caneCurve, 16, 0.08, 8, false),
     };
@@ -49,10 +49,10 @@ export function createTree() {
 
     // 每种装饰物的出现权重，加起来是 1
     const kinds = [
-        { type: 'BOX',          geo: geo.box,    mat: mat.green, weight: 0.48 },
-        { type: 'GOLD_BOX',     geo: geo.box,    mat: mat.gold,  weight: 0.19 },
+        { type: 'BOX',          geo: geo.box,    mat: mat.green, weight: 0.40 },
+        { type: 'GOLD_BOX',     geo: geo.box,    mat: mat.gold,  weight: 0.30 },
         { type: 'GOLD_SPHERE',  geo: geo.sphere, mat: mat.gold,  weight: 0.22 },
-        { type: 'RED',          geo: geo.sphere, mat: mat.red,   weight: 0.08 },
+        { type: 'RED',          geo: geo.sphere, mat: mat.red,   weight: 0.05 },
         { type: 'CANE',         geo: geo.cane,   mat: mat.cane,  weight: 0.03 },
     ];
 
@@ -67,7 +67,7 @@ export function createTree() {
 
         for (let i = 0; i < total; i++) {
             const holder = new THREE.Object3D();
-            holder.scale.setScalar(0.32 + Math.random() * 0.46);
+            holder.scale.setScalar(0.4 + Math.random() * 0.5);
             holder.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
             particleSystem.push(new Particle(holder, kind.type, false, { mesh: instanced, index: i }));
         }

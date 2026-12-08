@@ -97,7 +97,7 @@ export class Particle {
         if (isFocused) {
             // 把世界坐标换算回 mainGroup 的局部坐标，这样树怎么转照片都停在镜头前
             _invMatrix.copy(mainGroup.matrixWorld).invert();
-            camera.getWorldDirection(_tmpTarget); target = _tmpTarget.multiplyScalar(camera.aspect < .8 ? 27 : 18).add(camera.position).applyMatrix4(_invMatrix);
+            target = _tmpTarget.copy(FOCUS_WORLD_POS).applyMatrix4(_invMatrix);
         } else if (mode === 'SCATTER' || mode === 'FOCUS') {
             target = this.posScatter;
         } else {
@@ -135,7 +135,7 @@ export class Particle {
     targetScale(mode, isFocused) {
         if (this.isDust) {
             // 金尘只在散开时出现，聚成树时缩到 0 藏起来
-            if (mode === 'TREE') return this.baseScale * 0.45;
+            if (mode === 'TREE') return 0;
             return this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
         }
         if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.5;

@@ -8,8 +8,8 @@ export const CONFIG = {
         bg: 0x050d1a,            // 深邃午夜蓝
         fog: 0x050d1a,
         champagneGold: 0xffd966,
-        deepGreen: 0x1a7447,
-        accentRed: 0xc72133,
+        deepGreen: 0x03180a,
+        accentRed: 0x990000,
     },
 
     /**
@@ -18,9 +18,9 @@ export const CONFIG = {
      * 真正的瓶颈是每帧要在 JS 里合成多少个矩阵 —— 手机上降档就是降这个。
      */
     quality: {
-        high:   { count: 1800, dustCount: 2000, snowCount: 1000, pixelRatio: 1.85 },
-        medium: { count: 1200, dustCount: 1200, snowCount: 650, pixelRatio: 1.45 },
-        low:    { count: 850, dustCount: 800, snowCount: 450, pixelRatio: 1.15 },
+        high:   { count: 1500, dustCount: 2000, snowCount: 1000, pixelRatio: 2 },
+        medium: { count: 1000, dustCount: 1200, snowCount: 600,  pixelRatio: 1.5 },
+        low:    { count: 700,  dustCount: 700,  snowCount: 400,  pixelRatio: 1 },
     },
 
     particles: {
