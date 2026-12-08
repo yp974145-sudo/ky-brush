@@ -329,7 +329,7 @@ async function startCam(){
    if(!running||id!==token)return;
    if(document.hidden){lastFrameAt=now;raf=requestAnimationFrame(scan);return;}
    try{
-    if(now-lastScan>=145&&v.readyState>=2&&v.videoWidth&&(v.currentTime!==lastVideo||videoFrame!==lastPresented||now-lastScan>=350)){
+    if(now-lastScan>=145&&v.readyState>=2&&v.videoWidth&&(v.currentTime!==lastVideo||videoFrame!==lastPresented)){
      lastScan=now;lastVideo=v.currentTime;lastPresented=videoFrame;
      const result=landmarker.detectForVideo(v,now);lastFrameAt=now;
      panel.dataset.inferenceCount=String(Number(panel.dataset.inferenceCount||0)+1);
