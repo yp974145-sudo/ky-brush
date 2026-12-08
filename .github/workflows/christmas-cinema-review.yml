@@ -1,0 +1,67 @@
+name: Verify Christmas V17 visual and rotation
+on:
+  push:
+    paths:
+      - '.github/workflows/christmas-cinema-review.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render scene and test hand movement
+        run: |
+          set -eu
+          mkdir -p /tmp/christmas-cinema
+          npm install --prefix /tmp/christmas-cinema --no-audit --no-fund playwright@1.51.1
+          /tmp/christmas-cinema/node_modules/.bin/playwright install --with-deps chromium
+          sed -i 's@app-luxury.js?v=16@app-cinema.js?v=17@' christmas-tree/index.html
+          python -m http.server 8765 --bind 127.0.0.1 >/tmp/xmas-server.log 2>&1 &
+          cat >/tmp/christmas-cinema/check.cjs <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox']});
+            try{
+              for(const viewport of [{width:390,height:844},{width:1280,height:720}]){
+                const ctx=await browser.newContext({viewport,deviceScaleFactor:1,hasTouch:viewport.width===390,permissions:['camera']});
+                const page=await ctx.newPage(),errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                page.on('console',m=>{if(m.type()==='error'&&/shader|webglprogram/i.test(m.text()))errors.push(m.text());});
+                await page.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:8765/')?r.continue():r.abort());
+                await page.goto('http://127.0.0.1:8765/christmas-tree/',{waitUntil:'domcontentloaded'});
+                await page.waitForFunction(()=>document.querySelector('#experience').dataset.edition==='cinema',undefined,{timeout:40000});
+                await page.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:65000});
+                await page.waitForTimeout(1200);await page.screenshot({path:'/tmp/christmas-cinema/tree-'+viewport.width+'.png'});
+                await page.evaluate(()=>document.querySelector('#toggle-scene').click());await page.waitForTimeout(2400);await page.screenshot({path:'/tmp/christmas-cinema/scatter-'+viewport.width+'.png'});
+                console.log('VISUAL',viewport.width,JSON.stringify(errors));if(errors.length)throw Error(errors.join('\n'));
+                await ctx.close();
+              }
+              const ctx=await browser.newContext({viewport:{width:390,height:844},permissions:['camera'],hasTouch:true});
+              const p=await ctx.newPage();
+              await p.route('**/gestures.js?v=14',r=>r.fulfill({contentType:'application/javascript',body:`export async function createGestureDetector(){return {read(){return globalThis.testHand||{handVisible:true,gesture:'fist',x:.5,y:.5}},close(){}}}`}));
+              await p.goto('http://127.0.0.1:8765/christmas-tree/',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>document.querySelector('.gesture-panel').dataset.cameraState==='ready',undefined,{timeout:45000});
+              await p.evaluate(()=>document.querySelector('#scene').dataset.testRotation='1');
+              await p.waitForTimeout(500);
+              const get=()=>p.locator('#scene').evaluate(e=>({yaw:+e.dataset.yaw,pitch:+e.dataset.pitch}));
+              const initial=await get();
+              for(let i=1;i<=6;i++){await p.evaluate(i=>globalThis.testHand={handVisible:true,gesture:i%2===0?'fist':null,x:.5+i*.045,y:.5+i*.022},i);await p.waitForTimeout(260);}
+              await p.waitForTimeout(600);const rotated=await get();console.log('ROTATION_TREE',JSON.stringify({initial,rotated}));if(rotated.yaw-initial.yaw<.6||rotated.pitch-initial.pitch<.12)throw Error('Tree rotation did not respond');
+              await p.evaluate(()=>globalThis.testHand={handVisible:true,gesture:'open',x:.77,y:.632});await p.waitForTimeout(800);
+              const before=await get();
+              for(let i=1;i<=6;i++){await p.evaluate(i=>globalThis.testHand={handVisible:true,gesture:i%2===0?'open':null,x:.77-i*.045,y:.632-i*.025},i);await p.waitForTimeout(260);}
+              await p.waitForTimeout(600);const after=await get();console.log('ROTATION_SCATTER',JSON.stringify({before,after}));if(before.yaw-after.yaw<.6||before.pitch-after.pitch<.1)throw Error('Scatter rotation did not respond');
+              await ctx.close();
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node /tmp/christmas-cinema/check.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cinema-render-review
+          path: /tmp/christmas-cinema/*.png
+          if-no-files-found: ignore
