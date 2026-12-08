@@ -9,17 +9,17 @@ export function createScene(canvas){
  const T=THREE, mobile=matchMedia('(max-width:650px)').matches;
  const scene=new T.Scene(), renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:!mobile,powerPreference:'high-performance'});
  renderer.setClearColor(0x000000,0);renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.5:1.8));
- renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
  const camera=new T.PerspectiveCamera(42,1,.1,180);camera.position.set(0,0,39);camera.lookAt(0,0,0);
  const root=new T.Group();scene.add(root);
  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment();
  scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();pmrem.dispose();
- scene.add(new T.AmbientLight(0xc9eaff,1.35));
- for(const [c,p,x,y,z] of [[0xffd0a0,160,5,12,9],[0x5ceaff,95,-11,3,4],[0xffa04d,120,0,-10,8]]){
+ scene.add(new T.AmbientLight(0xc9eaff,1.1));
+ for(const [c,p,x,y,z] of [[0xffd0a0,135,5,12,9],[0x5ceaff,85,-11,3,4],[0xffa04d,95,0,-10,8]]){
   const l=new T.PointLight(c,p,40,2);l.position.set(x,y,z);scene.add(l);
  }
  const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
- const bloom=new UnrealBloomPass(new T.Vector2(1,1),.82,.62,.48);composer.addPass(bloom);composer.addPass(new OutputPass());
+ const bloom=new UnrealBloomPass(new T.Vector2(1,1),.52,.45,.65);composer.addPass(bloom);composer.addPass(new OutputPass());
  const rand=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
  const colors=[0xffe9ad,0xffbc57,0xfffaf0,0x81ffbc,0x1fd68b,0xff6676,0x6ce8ff].map(c=>new T.Color(c));
  let spread=0,target=0,turn=0,targetTurn=0,last=0,t=0,photoFocus=-1,photos=[],photoVersion=0;
@@ -44,7 +44,7 @@ export function createScene(canvas){
  }`,fragmentShader:`
  varying vec3 vTint;varying float vTwinkle;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
  float core=exp(-r*r*24.),halo=exp(-r*r*5.)*(1.-smoothstep(.72,1.,r));
- gl_FragColor=vec4(vTint*(1.1+core*1.9),(.65*core+.42*halo)*vTwinkle);}
+ gl_FragColor=vec4(vTint*(.95+core*1.45),(.57*core+.32*halo)*vTwinkle);}
  `});
  const sparkle=new T.Points(geo,mat);sparkle.frustumCulled=false;root.add(sparkle);
  const ornamentN=mobile?300:650;
@@ -64,7 +64,7 @@ export function createScene(canvas){
   for(const sign of [-1,1]){const bow=new T.Mesh(bowGeo,gold);bow.position.set(sign*.20,.66,0);bow.rotation.z=sign*.43;bow.scale.set(1,.68,1);g.add(bow);}
   root.add(g);g.scale.setScalar(s);gifts.push({g,p:new T.Vector3(Math.cos(a)*r,-10.1+s*.5,Math.sin(a)*r),s,x:rand(-1,1),y:rand(-1,1),z:rand(-7,7),a});}
  const starShape=new T.Shape();for(let i=0;i<10;i++){let a=Math.PI/2+i*Math.PI/5,r=i%2?.48:1.1;let x=Math.cos(a)*r,y=Math.sin(a)*r;i?starShape.lineTo(x,y):starShape.moveTo(x,y);}starShape.closePath();
- const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xffeab1,emissive:0xffb840,emissiveIntensity:2.5,metalness:.35,roughness:.25}));star.position.set(0,11.5,0);root.add(star);
+ const star=new T.Mesh(new T.ExtrudeGeometry(starShape,{depth:.16,bevelEnabled:true,bevelSize:.04,bevelThickness:.04,bevelSegments:2,steps:1}),new T.MeshStandardMaterial({color:0xffeab1,emissive:0xffb840,emissiveIntensity:1.7,metalness:.35,roughness:.25}));star.position.set(0,11.5,0);root.add(star);
  const base=new T.Group();scene.add(base);base.position.y=-10.7;
  for(let i=0;i<5;i++){const ring=new T.Mesh(new T.TorusGeometry(5.7+i*.7,.018,5,120),new T.MeshBasicMaterial({color:0xffc980,transparent:true,opacity:.25-i*.035}));ring.rotation.x=Math.PI/2;base.add(ring);}
  const snowGeo=new T.BufferGeometry(),snowArray=new Float32Array(1400*3);
