@@ -220,9 +220,9 @@ export function createScene(canvas){
       const dusk=Math.exp(-2.8*((u-.2)**2+v*v));
       const rose=Math.exp(-3*(x*x+(y-.14)**2));
       const k=4*(j*sw+i);
-      img.data[k]=6+5*dusk+11*veil+14*rose;
+      img.data[k]=4+3*dusk+5*veil+9*rose;
       img.data[k+1]=7+10*dusk+4*veil+3*rose;
-      img.data[k+2]=25+22*dusk+23*veil+9*rose;
+      img.data[k+2]=21+18*dusk+16*veil+6*rose;
       img.data[k+3]=255;
     }
     ctx.putImageData(img,0,0);
@@ -388,7 +388,7 @@ export function createScene(canvas){
       c.restore();
     }
     for(const [x,y,s,v] of snow){
-      stamp(dots[v<.5?2:5],x*w+sin(idle*.22+v*6)*9,((y+idle*(.002+s*.013))%1)*h,1.35+4.4*s**5,(.23+.67*v)*(.82+.18*sin(idle*(.8+s)+x*83)));
+      stamp(dots[v<.5?2:5],x*w+sin(idle*.22+v*6)*9,((y+idle*(.002+s*.013))%1)*h,1.45+4.4*s**5,(.29+.76*v)*(.82+.18*sin(idle*(.8+s)+x*83)));
     }
     renderParticles(idle);
     const age=t-wished;
