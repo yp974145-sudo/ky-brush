@@ -209,6 +209,25 @@ export function createScene(canvas){
   let layer,buffer,blurA,blurB,W,D,ratio,mist;
   const points=grains(innerWidth<680?81000:138000);
   const snow=Array.from({length:820},()=>[random(),random(),random(),random()]);
+  // Cache the diffuse night sky at low resolution. Stars stay sharp on the main canvas.
+  function nightSky(){
+    const sw=Math.ceil(W/5),sh=Math.ceil(D/5);
+    const ctx=surface(sw,sh),img=ctx.createImageData(sw,sh);
+    for(let j=0;j<sh;j++)for(let i=0;i<sw;i++){
+      const u=i/sw,v=j/sh,x=(w*u-cx)/H,y=(v-.5)*h/H;
+      const folds=.09*sin(6*x+4*y)+.04*sin(13*y-9*x)+.016*sin(27*x+31*y);
+      const veil=Math.exp(-5*(y+.62*x+.08+folds)**2-.59*x*x);
+      const dusk=Math.exp(-2.8*((u-.2)**2+v*v));
+      const rose=Math.exp(-3*(x*x+(y-.14)**2));
+      const k=4*(j*sw+i);
+      img.data[k]=6+5*dusk+11*veil+14*rose;
+      img.data[k+1]=7+10*dusk+4*veil+3*rose;
+      img.data[k+2]=25+22*dusk+23*veil+9*rose;
+      img.data[k+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+    return ctx.canvas;
+  }
   function resize(){
     w=canvas.clientWidth;h=canvas.clientHeight;
     if(!w||!h)return;
@@ -222,6 +241,7 @@ export function createScene(canvas){
     H=mobile?Math.min(h*.54,w*1.05):Math.min(h*.74,w*.67);
     cx=w*(mobile?.5:.65);
     top=(mobile?.507:.49)*h-H/2;base=top+H*.97;
+    sky=nightSky();
     mist=blurA.createImageData(blurA.canvas.width,blurA.canvas.height);
     ratio=Math.min(1.65,W*D/points.length*1.2);
   }
@@ -354,10 +374,21 @@ export function createScene(canvas){
     const goal=mode==='heart'?1:0;
     heart+=Math.sign(goal-heart)*Math.min(Math.abs(goal-heart),dt*(reduced?6:.65));
     c.globalCompositeOperation='source-over';c.globalAlpha=1;
-    c.fillStyle='#030310';c.fillRect(0,0,w,h);
+    c.drawImage(sky,0,0,w,h);
+    if(mix>0){
+      c.globalAlpha=.64*ease(mix);
+      c.fillStyle='#030310';c.fillRect(0,0,w,h);
+    }
     c.globalCompositeOperation='lighter';
+    if(mix<1 && !mode){
+      c.save();
+      c.globalAlpha=.48*(1-ease(mix*3))*ease(idle/1.2);
+      c.translate(cx,base+.023*H);c.scale(1,.15);
+      bloom(c,0,0,.48*H,'#ff749760');
+      c.restore();
+    }
     for(const [x,y,s,v] of snow){
-      stamp(dots[v<.5?2:5],x*w+sin(idle*.22+v*6)*9,((y+idle*(.002+s*.013))%1)*h,1+4*s**5,.12+.52*v);
+      stamp(dots[v<.5?2:5],x*w+sin(idle*.22+v*6)*9,((y+idle*(.002+s*.013))%1)*h,1.35+4.4*s**5,(.23+.67*v)*(.82+.18*sin(idle*(.8+s)+x*83)));
     }
     renderParticles(idle);
     const age=t-wished;
