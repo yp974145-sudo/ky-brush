@@ -1,4 +1,4 @@
-import { createScene } from './dream.js?v=50';
+import { createScene } from './dream.js?v=51';
 
 const byId = (id) => document.getElementById(id);
 const experience = byId('experience');
@@ -86,7 +86,7 @@ function playSpell(action){
   if(action==='heart'||action==='ink'){
     scene.effect(action);
     experience.dataset.effect=action;
-    sceneAction.textContent='变回树';
+    sceneAction.textContent=action==='ink'?'退出写字':'变回树';
     stateLabel.textContent=action==='heart'?'星光心跳':'星空写字';
     if(action==='ink')announce('移动食指，或按住屏幕写下心愿');
   }

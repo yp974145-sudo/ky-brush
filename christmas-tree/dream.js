@@ -177,6 +177,9 @@ export function createScene(canvas){
       closingFrom=travel;flightEnd=t;
     }
   }
+  const inkLayer=surface(36,36);
+  bloom(inkLayer,18,18,18,'#180b28');
+  const inkShadow=inkLayer.canvas;
   let mode='',heart=0,bursts=[],trail=[],pen=null;
   let swayX=0,swayY=0,lastTouch=-10;
   function effect(next){
@@ -229,11 +232,18 @@ export function createScene(canvas){
       }
     }
     if(mode==='ink'){
+      // Separate the glowing strokes from bright tree lights only beneath the pen.
+      c.globalCompositeOperation='source-over';
+      for(const v of trail){
+        const fade=clamp(4-t+v.at);
+        if(fade>0)stamp(inkShadow,v.x,v.y,9,.46*fade);
+      }
+      c.globalCompositeOperation='lighter';
       for(const v of trail){
         const age=t-v.at;
         if(age>4)continue;
         const fade=clamp(4-age);
-        stamp(lights[4],v.x,v.y,8,fade*.78);
+        stamp(lights[4],v.x,v.y,10,fade*.94);
         if(v.a<.32)stamp(gleams[1],v.x,v.y,17,fade*(.5+.5*sin(7*age+v.a*46)));
         stamp(lights[1],v.x+sin(v.a)*age*12,v.y+cos(v.a)*age*12+age*age*4,6,fade*.57);
       }
@@ -307,7 +317,6 @@ export function createScene(canvas){
     const yaw=swayX-angle, hc=cos(yaw),hs=sin(yaw);
     const floatY=.016*sin(idle*1.6);
     const wave=(idle*.31)%1.5-.24;
-    const thin=mode==='ink'?.06:1;
     const draw=points;
     const sparks=[],glints=[];
     const sweep=(idle/3.66)%1*1.52-.26;
@@ -377,7 +386,7 @@ export function createScene(canvas){
       const col=palette[hue];
       const treeEnergy=(.08+.92*gather*gather)*clamp(H*d/730)*energy;
       const cloudEnergy=(.24+3.64*clamp(distance*2.35))*(.45+.55*expansion)*ratio*(1+.34*clamp(zoom-.75)+.25*clamp(1-5*distance));
-      const k=draw[j+10]*light*lit*thin*Math.min(2.6,zoom)*((1-expansion)*treeEnergy+expansion*cloudEnergy);
+      const k=draw[j+10]*light*lit*Math.min(2.6,zoom)*((1-expansion)*treeEnergy+expansion*cloudEnergy);
       const ix=px|0,iy=py|0,index=(iy*W+ix)*4,fx=px-ix,fy=py-iy;
       splat(buf,index,col,k*(1-fx)*(1-fy));
       splat(buf,index+4,col,k*fx*(1-fy));
@@ -454,7 +463,7 @@ export function createScene(canvas){
       c.fillStyle='#030310';c.fillRect(0,0,w,h);
     }
     c.globalCompositeOperation='lighter';
-    if(mix<1 && !mode){
+    if(mix<1 && mode!=='heart'){
       c.save();
       c.globalAlpha=.48*(1-ease(mix*3))*ease(idle/1.2);
       c.translate(cx,base+.023*H);c.scale(1,.15);
