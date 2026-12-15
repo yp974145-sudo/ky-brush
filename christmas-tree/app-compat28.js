@@ -1,4 +1,4 @@
-import { createScene } from './dream.js?v=42';
+import { createScene } from './dream.js?v=43';
 
 const byId = (id) => document.getElementById(id);
 const experience = byId('experience');
@@ -310,39 +310,94 @@ preview.addEventListener('click',e=>{e.stopPropagation();togglePreview(!panel.cl
 function say(message){if(cameraStatus.textContent!==message)cameraStatus.textContent=message;}
 function state(value){panel.dataset.cameraState=value;scene.setCameraBusy?.(value==='loading'||value==='ready');preview.hidden=value!=='ready';if(value==='idle'||value==='error')togglePreview(false);}
 function deadline(p,ms,label){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms);})]).finally(()=>clearTimeout(timer));}
-// Explicit download progress, slow-network recovery, older-WASM fallback.
-async function downloadModel(url){
+// Cache only the public model and the engine selected for this device.
+const visionRoot=new URL('./vendor/vision-0.10.21/',import.meta.url).href;
+const modelURL=new URL('./vendor/hand_landmarker.task',import.meta.url).href;
+const modelSize=7819105;
+let preparing;
+async function binary(url,expected,mime,progress){
+ let cache;
+ try{
+  cache=await caches.open('christmas-hands-0.10.21-v1');
+  const hit=await cache.match(url);
+  if(hit){
+   const bytes=await hit.blob();
+   if(bytes.size===expected){progress(expected);return bytes;}
+   await cache.delete(url);
+  }
+ }catch{} // Private browsing may disable persistent storage.
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),120000);
  try{
   const response=await fetch(url,{signal:abort.signal,cache:'force-cache'});
-  if(!response.ok)throw Error('模型文件 HTTP '+response.status);
-  const total=Number(response.headers.get('content-length'))||0;
-  if(!response.body?.getReader)return new Uint8Array(await response.arrayBuffer());
-  const reader=response.body.getReader(),parts=[];let size=0;
-  for(;;){const {done,value}=await reader.read();if(done)break;parts.push(value);size+=value.length;say(total?'下载手势模型 · '+Math.min(100,Math.floor(size/total*100))+'%':'下载手势模型 · '+(size/1048576).toFixed(1)+' MB');}
-  const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}return bytes;
+  if(!response.ok)throw Error('识别文件 HTTP '+response.status);
+  const parts=[];
+  if(response.body?.getReader){
+   const reader=response.body.getReader();
+   let size=0;
+   for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    parts.push(value);size+=value.length;progress(size);
+   }
+  }else parts.push(await response.arrayBuffer());
+  const blob=new Blob(parts,{type:mime});
+  if(blob.size!==expected)throw Error('识别文件不完整');
+  progress(expected);
+  if(cache)cache.put(url,new Response(blob)).catch(()=>{});
+  return blob;
  }finally{clearTimeout(timer);}
 }
-async function initModel(){
- if(typeof WebAssembly==='undefined')throw Error('此浏览器不支持 WebAssembly');
- const here=new URL('./vendor/vision-0.10.21/',import.meta.url).href;
- const {FilesetResolver,HandLandmarker}=await deadline(import(here+'vision_bundle.mjs'),120000,'识别组件下载超时');
- let model;
- try{model=await downloadModel(new URL('./vendor/hand_landmarker.task',import.meta.url).href);}
- catch(e){say('模型下载重试…');model=await downloadModel(new URL('./vendor/hand_landmarker.task?v=28',import.meta.url).href);}
- if(model.length<100000)throw Error('模型文件不完整');
- const primary=await deadline(FilesetResolver.forVisionTasks(here+'wasm'),15000,'浏览器兼容检测超时');
- const compat={wasmLoaderPath:here+'wasm/vision_wasm_nosimd_internal.js',wasmBinaryPath:here+'wasm/vision_wasm_nosimd_internal.wasm'};
- const attempts=[primary];if(primary.wasmBinaryPath!==compat.wasmBinaryPath)attempts.push(compat);
- let error;
- for(let i=0;i<attempts.length;i++){
-  say(i?'正在启动兼容手势引擎…':'正在启动手势引擎 · 首次加载较慢');
-  try{
-   const result=await deadline(HandLandmarker.createFromOptions(attempts[i],{baseOptions:{modelAssetBuffer:model.slice(),delegate:'CPU'},runningMode:'IMAGE',numHands:1,minHandDetectionConfidence:.30,minHandPresenceConfidence:.30,minTrackingConfidence:.40}),150000,'手势引擎启动超时');
-   panel.dataset.modelVariant=attempts[i].wasmBinaryPath.includes('nosimd')?'compat':'simd';return result;
-  }catch(e){error=e;console.warn('Hand model attempt '+(i+1),e);}
+async function prepareHands(){
+ const progress=[0,0];
+ let total=modelSize+9574032,last=-1;
+ function update(index,size){
+  progress[index]=size;
+  const percent=Math.min(100,Math.floor(100*(progress[0]+progress[1])/total));
+  if(percent!==last&&pending&&stage==='model')say('加载手势识别 · '+percent+'%');
+  last=percent;
  }
- throw error||Error('无法启动手势引擎');
+ const model=binary(modelURL,modelSize,'application/octet-stream',n=>update(0,n))
+  .catch(()=>binary(modelURL+'?retry=43',modelSize,'application/octet-stream',n=>update(0,n)));
+ const engine=async()=>{
+  const {FilesetResolver,HandLandmarker}=await deadline(import(visionRoot+'vision_bundle.mjs'),120000,'识别组件下载超时');
+  const primary=await deadline(FilesetResolver.forVisionTasks(visionRoot+'wasm'),15000,'浏览器兼容检测超时');
+  const size=primary.wasmBinaryPath.includes('nosimd')?9448638:9574032;
+  total=modelSize+size;
+  const wasm=await binary(primary.wasmBinaryPath,size,'application/wasm',n=>update(1,n)).catch(()=>null);
+  return {primary,HandLandmarker,wasm};
+ };
+ const [bytes,files]=await Promise.all([model,engine()]);
+ return {...files,bytes};
+}
+function warmHands(){
+ if(!preparing){
+  preparing=prepareHands().finally(()=>{preparing=null;});
+  preparing.catch(()=>{}); // Permission can be denied before the download settles.
+ }
+ return preparing;
+}
+async function initModel({bytes,HandLandmarker,primary,wasm}){
+ const model=new Uint8Array(await bytes.arrayBuffer());
+ const compat={wasmLoaderPath:visionRoot+'wasm/vision_wasm_nosimd_internal.js',wasmBinaryPath:visionRoot+'wasm/vision_wasm_nosimd_internal.wasm'};
+ const attempts=[primary];
+ if(primary.wasmBinaryPath!==compat.wasmBinaryPath)attempts.push(compat);
+ let local,error;
+ try{
+  if(wasm&&URL.createObjectURL){
+   local=URL.createObjectURL(wasm);
+   attempts.unshift({...primary,wasmBinaryPath:local});
+  }
+  for(const files of attempts){
+   const variant=files.wasmLoaderPath.includes('nosimd')?'compat':'simd';
+   if(pending)say(variant==='compat'?'正在启动兼容手势引擎…':'正在启动手势引擎…');
+   try{
+    const result=await deadline(HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetBuffer:model.slice(),delegate:'CPU'},runningMode:'IMAGE',numHands:1,minHandDetectionConfidence:.30,minHandPresenceConfidence:.30,minTrackingConfidence:.40}),150000,'手势引擎启动超时');
+    panel.dataset.modelVariant=variant;
+    return result;
+   }catch(e){error=e;console.warn('Hand model attempt',variant,e);}
+  }
+  throw error||Error('无法启动手势引擎');
+ }finally{if(local)URL.revokeObjectURL(local);}
 }
 function stopCam(message='手势已关闭 · 点击开启'){
  token++;pending=false;running=false;cancelAnimationFrame(raf);
@@ -393,6 +448,8 @@ async function startCam(){
  if(!isSecureContext||!navigator.mediaDevices?.getUserMedia){state('error');say('浏览器不支持摄像头 · 请用 Chrome');return;}
  pending=true;const id=++token;stage='permission';state('loading');say('请允许摄像头权限…');
  try{
+  if(typeof WebAssembly==='undefined')throw Error('WebAssembly unavailable');
+  const resources=warmHands();
   let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:480},height:{ideal:360}},audio:false});}
   catch(e){if(e.name!=='OverconstrainedError')throw e;st=await navigator.mediaDevices.getUserMedia({video:true,audio:false});}
   if(id!==token){st.getTracks().forEach(t=>t.stop());return;}
@@ -401,7 +458,9 @@ async function startCam(){
   await deadline(v.play(),15000,'视频无法播放');
   if(id!==token)return;
   stage='model';say('摄像头已开启 · 加载本地手势模型');
-  const loaded=await initModel();if(id!==token){loaded.close();return;}landmarker=loaded;
+  const files=await resources;
+  if(id!==token)return;
+  const loaded=await initModel(files);if(id!==token){loaded.close();return;}landmarker=loaded;
   stage='frames';running=true;pending=false;lastVideo=-1;lastScan=0;videoFrame=0;lastPresented=-1;lastFrameAt=performance.now();seenHandAt=lastFrameAt;handFrames=0;panel.dataset.handFrames='0';toggleLabel(camera,true,'关闭摄像头','开启摄像头');say('手势模型就绪 · 正在读取视频');
   // Direct video inference, like the older working version. Presented-frame
   // events are optional support for browsers with a frozen media clock.

@@ -33,7 +33,7 @@ const lights=colors.map(x=>gem(x,false)),spark=gem('#ffb580',true);
 const palette=[[255,159,77],[255,207,152],[255,241,223],[255,113,159],
   [186,134,255],[105,156,255],[121,221,255],[255,172,198]];
 
-function grains(n){
+function grains(n,heartDepth){
   let state=701;
   const random=()=>((state=state*16807%2147483647)/2147483647);
   const noise=()=>random()+random()+random()-1.5;
@@ -105,9 +105,15 @@ function grains(n){
     data[j+8]=random()*tau; data[j+9]=random();
     data[j+10]=.06+random()**3*.68+random()**45*3.6;
     data[j+11]=random();
-    const f=random()*tau,k=(.97-.82*random()**2)/38;
-    data[j+12]=16*sin(f)**3*k+noise()*.018;
-    data[j+13]=-(13*cos(f)-5*cos(2*f)-2*cos(3*f)-cos(4*f)+2)*k+noise()*.017;
+    // Sculpt a softly filled shell from a sphere. Preserve depth through both lobes.
+    const f=random()*tau,latitude=2*random()-1;
+    const fuzz=noise(),grain=noise();
+    const radius=.985-.67*data[j+11]**6+.013*fuzz;
+    const ring=radius*sqrt(1-latitude*latitude);
+    const hx=ring*cos(f),hy=radius*latitude;
+    data[j+12]=.376*hx*(1-.18*hy);
+    data[j+13]=.314*hy+.114-.295*Math.abs(hx)**.68+.008*grain;
+    heartDepth[i]=.242*ring*sin(f)*(1-.24*hy);
     data[j+14]=distance;data[j+15]=0;
     // A fine spiral with diffuse edges shares the tree's rotation and burst.
     if(i%9===1){
@@ -145,6 +151,7 @@ export function createScene(canvas){
     }
   }
   let mode='',heart=0,bursts=[],trail=[],pen=null;
+  let heartYaw=0,heartPitch=0;
   function effect(next){
     mode=next;
     trail=[];pen=null;bursts=[];
@@ -207,7 +214,8 @@ export function createScene(canvas){
     }
   }
   let layer,buffer,blurA,blurB,W,D,ratio,mist;
-  const points=grains(innerWidth<680?81000:138000);
+  const heartDepth=new Float32Array(innerWidth<680?81000:138000);
+  const points=grains(heartDepth.length,heartDepth);
   const snow=Array.from({length:820},()=>[random(),random(),random(),random()]);
   // Cache the diffuse night sky at low resolution. Stars stay sharp on the main canvas.
   function nightSky(){
@@ -260,10 +268,16 @@ export function createScene(canvas){
     const cy=top+.5*H;
     const ox=(cx+(.5*w-cx)*fold)*d,oy=(cy+(.5*h-cy)*fold)*d;
     const angle=turn*(1-burst)+orbitAngle*burst;
-    const ca=cos(angle),sa=sin(angle),cp=cos(pitch+inclination*burst),sp=sin(pitch+inclination*burst);
+    const tilt=pitch+(heartPitch-pitch)*ease(heart)+inclination*burst;
+    const ca=cos(angle),sa=sin(angle),cp=cos(tilt),sp=sin(tilt);
     const size=H*d*gather,extent=.715*Math.max(W,D);
     const intro=reduced?1:ease(t/1.27);
-    const throb=1+.055*Math.max(0,sin(idle*5))**6;
+    const cycle=(idle/1.22)%1;
+    const pulse=reduced?0:Math.exp(-((cycle-.22)**2)/.004)+.57*Math.exp(-((cycle-.42)**2)/.006);
+    const throb=1+.066*pulse;
+    const yaw=heartYaw+.17*sin(idle*.84)-angle;
+    const hc=cos(yaw),hs=sin(yaw);
+
     const wave=(idle*.31)%1.5-.24;
     const thin=mode==='ink'?.06:1;
     const draw=points;
@@ -282,9 +296,10 @@ export function createScene(canvas){
       }
       if(heart>0){
         const a=ease((heart-.22*seed)/.78);
-        x+=(draw[j+12]*throb-x)*a+.17*sin(a*PI)*cos(phase+3*a);
+        const hz=heartDepth[j/16],hx=draw[j+12];
+        x+=((hc*hx-hs*hz)*throb-x)*a+.17*sin(a*PI)*cos(phase+3*a);
         y+=(draw[j+13]*throb-y)*a+.12*sin(a*PI)*sin(phase+3*a);
-        z*=1-.9*a;
+        z+=((hs*hx+hc*hz)*throb-z)*a;
       }
       // Differential rotation and a slow outward shimmer along the dust.
       const drift=expansion*(.17*sin(idle*.43-distance*5)+.16*(1-release));
@@ -310,6 +325,12 @@ export function createScene(canvas){
         const facing=ease(.46+.75*(sa*x+ca*z)/(.036+.45*(y+.462)));
         const chase=(.5+.5*cos(18*y+idle*2.7))**14;
         energy+=((.16+facing*(2.4+6*chase))*(.5+clamp(y+.5))-energy)*(1-heart);
+      }
+      if(heart>0){
+        const front=clamp(.5+depth/(H*d)*2);
+        const highlight=clamp(.85-2.2*y-1.1*dx/(H*d));
+        const glow=(.28+front*(.44+.81*highlight)+.48*flash)*(1+.18*pulse);
+        energy+=(glow-energy)*ease(heart);
       }
       const treeEnergy=(.08+.92*gather*gather)*clamp(H*d/730)*energy;
       const cloudEnergy=(.24+3.64*clamp(distance*2.35))*(.45+.55*expansion)*ratio*(1+.34*clamp(zoom-.75)+.25*clamp(1-5*distance));
@@ -349,7 +370,10 @@ export function createScene(canvas){
     if(document.hidden||!buffer||now-last<(busy?32:15))return;
     const dt=Math.min(.15,(now-last)/1000);last=now;
     t+=dt;
-    if(!drag&&!hand&&!reduced)turn+=dt*.105*(1-mix);
+    if(!drag&&!hand&&!reduced)turn+=dt*.105*(1-mix)*(1-heart);
+    if(!drag){
+      heartYaw*=Math.exp(-dt*2);heartPitch*=Math.exp(-dt*2);
+    }
     mix+=Math.sign(target-mix)*Math.min(Math.abs(target-mix),dt*(reduced?5:.48));
     if(mix>0){
       if(!drag&&(!hand||flightStart!==null)&&!reduced){
@@ -409,6 +433,11 @@ export function createScene(canvas){
         manual=true;
         desiredPitch=Math.max(-1.33,Math.min(1.33,desiredPitch-dy*1.6));
       }
+      return;
+    }
+    if(mode==='heart'){
+      heartYaw=Math.max(-.59,Math.min(.59,heartYaw+dx));
+      heartPitch=Math.max(-.32,Math.min(.32,heartPitch+dy));
       return;
     }
     turn+=dx;pitch=Math.max(-.47,Math.min(.47,pitch+dy));}
