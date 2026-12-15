@@ -33,84 +33,7 @@ const lights=colors.map(x=>gem(x,false)),spark=gem('#ffb580',true);
 const palette=[[255,159,77],[255,207,152],[255,241,223],[255,113,159],
   [186,134,255],[105,156,255],[121,221,255],[255,172,198]];
 
-// Both the solid mesh and the glitter use this same closed surface.
-function heartPoint(x,y,z){
-  const r=x*x+.028*z*z+.0006;
-  return [.388*x*(1-.2*y),.302*y+.084-.312*r**.36+.082*r*r,.26*z*(1-.28*y)];
-}
-function heartMesh(){
-  const cols=112,rows=72,vertices=[],faces=[];
-  for(let j=0;j<=rows;j++){
-    const lat=(j/rows-.5)*PI;
-    for(let i=0;i<=cols;i++){
-      const a=tau*i/cols,x=cos(a)*cos(lat),y=sin(lat),z=sin(a)*cos(lat);
-      const r=x*x+.028*z*z+.0006;
-      const bend=.22464*r**(-.64)-.328*r;
-      // Transform sphere normals by the inverse transpose of the deformation.
-      const u=.388*(1-.2*y),v=.26*(1-.28*y);
-      const ny=(y+.0776*x*x/u+.0728*z*z/v)/(.302-bend*(.0776*x*x/u+.0020384*z*z/v));
-      const nx=x*(1+bend*ny)/u,nz=z*(1+.028*bend*ny)/v;
-      const len=Math.hypot(nx,ny,nz);
-      vertices.push(...heartPoint(x,y,z),nx/len,ny/len,nz/len);
-      if(i&&j){
-        const k=j*(cols+1)+i;
-        faces.push(k-cols-2,k-1,k,k-cols-2,k,k-cols-1);
-      }
-    }
-  }
-  const N=300,ctx=surface(N,N),pixels=ctx.createImageData(N,N);
-  const depth=new Float32Array(N*N),proj=new Float32Array(vertices.length);
-  const clear=new Uint32Array(pixels.data.buffer);
-  function paint(yaw,cp,sp,scale){
-    const ca=cos(yaw),sa=sin(yaw);
-    depth.fill(-1);clear.fill(0);
-    for(let i=0;i<vertices.length;i+=6){
-      const x=vertices[i],y=vertices[i+1],z=vertices[i+2],a=sa*x+ca*z;
-      const d=(sp*y+cp*a)*scale,zoom=N*scale/(1-.37*d);
-      proj[i]=N/2+(ca*x-sa*z)*zoom;
-      proj[i+1]=N/2+(cp*y-sp*a)*zoom;
-      proj[i+2]=d;
-      const b=sa*vertices[i+3]+ca*vertices[i+5];
-      proj[i+3]=ca*vertices[i+3]-sa*vertices[i+5];
-      proj[i+4]=cp*vertices[i+4]-sp*b;
-      proj[i+5]=sp*vertices[i+4]+cp*b;
-    }
-    // Depth test and interpolate normals before lighting each visible fragment.
-    const p=proj,buf=pixels.data;
-    for(let i=0;i<faces.length;i+=3){
-      const a=faces[i]*6,b=faces[i+1]*6,c=faces[i+2]*6;
-      const x=p[a],y=p[a+1],bx=p[b]-x,by=p[b+1]-y,cx=p[c]-x,cy=p[c+1]-y;
-      const det=bx*cy-by*cx;
-      if(Math.abs(det)<.0001)continue;
-      const left=Math.max(0,Math.ceil(x+Math.min(0,bx,cx))),right=Math.min(N-1,x+Math.max(0,bx,cx));
-      const bottom=Math.min(N-1,y+Math.max(0,by,cy));
-      for(let j=Math.max(0,Math.ceil(y+Math.min(0,by,cy)));j<=bottom;j++){
-        for(let k=left;k<=right;k++){
-          const v=((k-x)*cy-(j-y)*cx)/det,w=((j-y)*bx-(k-x)*by)/det,u=1-v-w;
-          if(u<-.0001||v<-.0001||w<-.0001)continue;
-          const index=j*N+k,d=p[a+2]*u+p[b+2]*v+p[c+2]*w;
-          if(d<=depth[index])continue;
-          depth[index]=d;
-          const nx=p[a+3]*u+p[b+3]*v+p[c+3]*w,ny=p[a+4]*u+p[b+4]*v+p[c+4]*w,nz=p[a+5]*u+p[b+5]*v+p[c+5]*w;
-          const diffuse=clamp(-.53*nx-.73*ny+.43*nz);
-          const rim=(1-clamp(nz-.37*(nx*(k/N-.5)+ny*(j/N-.5))))**3;
-          const key=clamp(-.34*nx-.48*ny+.808*nz);
-          const glint=key**12*.46+key**68*.81+clamp(.86*nx-.26*ny+.44*nz)**40*.78;
-          const fill=clamp(.72*nx+.62*ny+.3*nz)**4;
-          const t=index*4;
-          buf[t]=51+137*diffuse+204*rim+190*glint+85*fill;
-          buf[t+1]=3+18*diffuse+87*rim+169*glint+9*fill;
-          buf[t+2]=31+46*diffuse+106*rim+136*glint+35*fill;
-          buf[t+3]=255;
-        }
-      }
-    }
-    ctx.putImageData(pixels,0,0);
-  }
-  return {paint,depth,N,canvas:ctx.canvas};
-}
-
-function grains(n,heartDepth){
+function grains(n,heartLight){
   let state=701;
   const random=()=>((state=state*16807%2147483647)/2147483647);
   const noise=()=>random()+random()+random()-1.5;
@@ -182,15 +105,23 @@ function grains(n,heartDepth){
     data[j+8]=random()*tau; data[j+9]=random();
     data[j+10]=.06+random()**3*.68+random()**45*3.6;
     data[j+11]=random();
-    // Sculpt a softly filled shell from a sphere. Preserve depth through both lobes.
-    const f=random()*tau,latitude=2*random()-1;
-    const fuzz=noise(),grain=noise();
-    const ring=sqrt(1-latitude*latitude);
-    const [hx,hy,hz]=heartPoint(ring*cos(f),latitude,ring*sin(f));
-    const radius=1.007+.018*fuzz+.135*data[j+11]**28;
-    data[j+12]=hx*radius;
-    data[j+13]=hy*radius+.003*grain;
-    heartDepth[i]=hz*radius;
+    // Project a disk of dust into a front-facing heart. The light map
+    // shapes the lobes and rim without an opaque fill or a rotating mesh.
+    {
+      const f=random()*tau,u=random();
+      const fuzz=noise(),grain=noise();
+      const radius=sqrt(1-u*u);
+      const hx=radius*cos(f),hy=radius*sin(f);
+      const spread=.009+.095*data[j+11]**14;
+      const x=.386*hx*(1-.18*hy),y=.307*hy+.084-.308*Math.abs(hx)**.72+.08*hx**4;
+      data[j+12]=x+spread*fuzz;
+      data[j+13]=y+spread*grain;
+      const lobe=Math.abs(x)-.196;
+      const shine=Math.exp(-((lobe+.026)**2/.014+(y+.247-3*lobe*lobe)**2/.0036));
+      const shadow=1-.66*Math.exp(-(x*x/.003+(y+.14)**2/.028));
+      const bounce=Math.exp(-((x-.20)**2/.021+(y-.025)**2/.022));
+      heartLight[i]=(.42+(x<0?2.85:2.1)*shine+.41*bounce+.68*(1-u)**5)*shadow;
+    }
     data[j+14]=distance;data[j+15]=0;
     // A fine spiral with diffuse edges shares the tree's rotation and burst.
     if(i%9===1){
@@ -228,9 +159,8 @@ export function createScene(canvas){
     }
   }
   let mode='',heart=0,bursts=[],trail=[],pen=null;
-  let heartYaw=-.48,heartPitch=.1,mesh=null;
+  let swayX=0,swayY=0;
   function effect(next){
-    if(next==='heart'&&heart===0){heartYaw=-.48;heartPitch=.1;}
     mode=next;
     trail=[];pen=null;bursts=[];
   }
@@ -292,8 +222,8 @@ export function createScene(canvas){
     }
   }
   let layer,buffer,blurA,blurB,W,D,ratio,mist;
-  const heartDepth=new Float32Array(innerWidth<680?81000:138000);
-  const points=grains(heartDepth.length,heartDepth);
+  const heartLight=new Float32Array(innerWidth<680?81000:138000);
+  const points=grains(heartLight.length,heartLight);
   const snow=Array.from({length:820},()=>[random(),random(),random(),random()]);
   // Cache the diffuse night sky at low resolution. Stars stay sharp on the main canvas.
   function nightSky(){
@@ -346,25 +276,15 @@ export function createScene(canvas){
     const cy=top+.5*H;
     const ox=(cx+(.5*w-cx)*fold)*d,oy=(cy+(.5*h-cy)*fold)*d;
     const angle=turn*(1-burst)+orbitAngle*burst;
-    const tilt=pitch+(heartPitch-pitch)*ease(heart)+inclination*burst;
+    const tilt=pitch*(1-ease(heart))+inclination*burst;
     const ca=cos(angle),sa=sin(angle),cp=cos(tilt),sp=sin(tilt);
     const size=H*d*gather,extent=.715*Math.max(W,D);
     const intro=reduced?1:ease(t/1.27);
     const cycle=(idle/1.22)%1;
     const pulse=reduced?0:Math.exp(-((cycle-.22)**2)/.004)+.57*Math.exp(-((cycle-.42)**2)/.006);
     const throb=1+.066*pulse;
-    const yaw=heartYaw-angle;
-    const opacity=ease((heart-.52)/.45)*(1-burst);
-    if(opacity>0){
-      mesh??=heartMesh();
-      mesh.paint(heartYaw,cp,sp,throb);
-      c.globalCompositeOperation='source-over';
-      c.globalAlpha=opacity;
-      c.drawImage(mesh.canvas,ox/d-H/2,oy/d-H/2,H,H);
-      c.globalCompositeOperation='lighter';c.globalAlpha=1;
-    }
-    const hc=cos(yaw),hs=sin(yaw);
-
+    const offsetX=swayX+.017*sin(idle*1.23);
+    const offsetY=swayY+.007*cos(idle*.93);
     const wave=(idle*.31)%1.5-.24;
     const thin=mode==='ink'?.06:1;
     const draw=points;
@@ -383,10 +303,13 @@ export function createScene(canvas){
       }
       if(heart>0){
         const a=ease((heart-.22*seed)/.78);
-        const hz=heartDepth[j/16],hx=draw[j+12];
-        x+=((hc*hx-hs*hz)*throb-x)*a+.17*sin(a*PI)*cos(phase+3*a);
-        y+=(draw[j+13]*throb-y)*a+.12*sin(a*PI)*sin(phase+3*a);
-        z+=((hs*hx+hc*hz)*throb-z)*a;
+        const layer=draw[j+11]-.4;
+        const hx=draw[j+12]*throb+offsetX*layer;
+        const hy=draw[j+13]*throb+offsetY*layer;
+        // Cancel the tree rotation so the silhouette stays facing the viewer.
+        x+=(ca*hx-x)*a+.17*sin(a*PI)*cos(phase+3*a);
+        y+=(hy-y)*a+.12*sin(a*PI)*sin(phase+3*a);
+        z+=(-sa*hx-z)*a;
       }
       // Differential rotation and a slow outward shimmer along the dust.
       const drift=expansion*(.17*sin(idle*.43-distance*5)+.16*(1-release));
@@ -402,7 +325,7 @@ export function createScene(canvas){
       if(px<1||py<1||px>=W-2||py>=D-2)continue;
       const beat=.5+.5*sin(phase+idle*(1.2+seed*3.7));
       const flash=beat**12;
-      const hue=expansion>draw[j+11]?draw[j+7]:heart>seed?(seed>.47?3:7):draw[j+3];
+      const hue=expansion>draw[j+11]?draw[j+7]:heart>seed?(seed>.88?1:seed>.28?3:7):draw[j+3];
       const col=palette[hue];
       const lit=intro===1?1:.04+.96*ease((intro-(y+.5)*.72)*3.6);
       const light=.42+.36*beat+1.27*flash;
@@ -414,13 +337,7 @@ export function createScene(canvas){
         energy+=((.16+facing*(2.4+6*chase))*(.5+clamp(y+.5))-energy)*(1-heart);
       }
       if(heart>0){
-        let glow=(.09+.16*beat+.66*flash)*(1+.25*pulse);
-        if(opacity>0){
-          const nx=Math.round(mesh.N*(.5+(px-ox)/(H*d)));
-          const ny=Math.round(mesh.N*(.5+(py-oy)/(H*d)));
-          const surfaceDepth=mesh.depth[ny*mesh.N+nx];
-          if(depth/(H*d)<surfaceDepth-.009)glow*=1-opacity;
-        }
+        const glow=(heartLight[j/16]+.38*flash)*(1+.19*pulse);
         energy+=(glow-energy)*ease(heart);
       }
       const treeEnergy=(.08+.92*gather*gather)*clamp(H*d/730)*energy;
@@ -462,9 +379,8 @@ export function createScene(canvas){
     const dt=Math.min(.15,(now-last)/1000);last=now;
     t+=dt;
     if(!drag&&!hand&&!reduced)turn+=dt*.105*(1-mix)*(1-heart);
-    if(!drag&&!hand&&!reduced&&heart===1){
-      heartYaw+=dt*.51;
-      heartPitch+=(.1+.12*sin(t*.74)-heartPitch)*dt*2;
+    if(!drag){
+      swayX*=Math.exp(-dt*3);swayY*=Math.exp(-dt*3);
     }
     mix+=Math.sign(target-mix)*Math.min(Math.abs(target-mix),dt*(reduced?5:.48));
     if(mix>0){
@@ -528,8 +444,8 @@ export function createScene(canvas){
       return;
     }
     if(mode==='heart'){
-      heartYaw+=dx;
-      heartPitch=Math.max(-1.36,Math.min(1.36,heartPitch+dy));
+      swayX=Math.max(-.047,Math.min(.047,swayX+dx*.05));
+      swayY=Math.max(-.035,Math.min(.035,swayY+dy*.09));
       return;
     }
     turn+=dx;pitch=Math.max(-.47,Math.min(.47,pitch+dy));}
