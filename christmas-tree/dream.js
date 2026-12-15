@@ -33,7 +33,26 @@ const lights=colors.map(x=>gem(x,false)),spark=gem('#ffb580',true);
 const palette=[[255,159,77],[255,207,152],[255,241,223],[255,113,159],
   [186,134,255],[105,156,255],[121,221,255],[255,172,198]];
 
-function grains(n,heartLight){
+function heartProfile(){
+  const [start,top,bottom]=[[0, -0.225], [0.159, -0.369, 0.377, -0.322, 0.381, -0.123], [0.394, 0.096, 0.172, 0.208, 0, 0.34]];
+  const profile=new Float32Array(2048);
+  let previous=-1;
+  for(const [p,curve] of [[start,top],[top.slice(4),bottom]]){
+    for(let i=0;i<=4096;i++){
+      const t=i/4096,s=1-t;
+      const sample=k=>s**3*p[k]+3*s*s*t*curve[k]+3*s*t*t*curve[k+2]+t**3*curve[k+4];
+      const x=sample(0),y=sample(1),r=Math.hypot(x,y);
+      const end=Math.floor((Math.atan2(y,x)+PI/2)/tau*profile.length);
+      while(previous<end){
+        const j=++previous;
+        profile[(1536+j)%2048]=profile[1536-j]=r;
+      }
+    }
+  }
+  return profile;
+}
+function grains(n,heartDepth,weight,arc){
+  const profile=heartProfile();
   let state=701;
   const random=()=>((state=state*16807%2147483647)/2147483647);
   const noise=()=>random()+random()+random()-1.5;
@@ -105,22 +124,22 @@ function grains(n,heartLight){
     data[j+8]=random()*tau; data[j+9]=random();
     data[j+10]=.06+random()**3*.68+random()**45*3.6;
     data[j+11]=random();
-    // Project a disk of dust into a front-facing heart. The light map
-    // shapes the lobes and rim without an opaque fill or a rotating mesh.
+    // Each depth slice follows the same mirrored Bezier silhouette.
     {
-      const f=random()*tau,u=random();
+      const f=random()*tau,latitude=2*random()-1;
       const fuzz=noise(),grain=noise();
-      const radius=sqrt(1-u*u);
-      const hx=radius*cos(f),hy=radius*sin(f);
-      const spread=.009+.095*data[j+11]**14;
-      const x=.386*hx*(1-.18*hy),y=.307*hy+.084-.308*Math.abs(hx)**.72+.08*hx**4;
-      data[j+12]=x+spread*fuzz;
-      data[j+13]=y+spread*grain;
-      const lobe=Math.abs(x)-.196;
-      const shine=Math.exp(-((lobe+.026)**2/.014+(y+.247-3*lobe*lobe)**2/.0036));
-      const shadow=1-.66*Math.exp(-(x*x/.003+(y+.14)**2/.028));
-      const bounce=Math.exp(-((x-.20)**2/.021+(y-.025)**2/.022));
-      heartLight[i]=(.42+(x<0?2.85:2.1)*shine+.41*bounce+.68*(1-u)**5)*shadow;
+      const shell=.99-.61*data[j+11]**3.6+.021*fuzz;
+      const rim=shell*sqrt(1-latitude*latitude);
+      const edge=profile[Math.floor(f/tau*profile.length)];
+      const length=edge*rim;
+      // A pair of soft light waves follows the existing outline, from cleft to tip.
+      arc[i]=Math.abs(f<PI/2?f+PI/2:f-1.5*PI)/PI+.04*grain;
+      // Compensate for the smaller area near the cleft and soften the outline.
+      weight[i]=clamp((edge/.36)**2)*(.94+.06*grain);
+      const x=cos(f)*length,y=sin(f)*length;
+      data[j+12]=x+.005*grain;
+      data[j+13]=y+.005*fuzz;
+      heartDepth[i]=.25*latitude*shell*(1-.68*y);
     }
     data[j+14]=distance;data[j+15]=0;
     // A fine spiral with diffuse edges shares the tree's rotation and burst.
@@ -159,7 +178,7 @@ export function createScene(canvas){
     }
   }
   let mode='',heart=0,bursts=[],trail=[],pen=null;
-  let swayX=0,swayY=0;
+  let swayX=0,swayY=0,lastTouch=-10;
   function effect(next){
     mode=next;
     trail=[];pen=null;bursts=[];
@@ -222,8 +241,10 @@ export function createScene(canvas){
     }
   }
   let layer,buffer,blurA,blurB,W,D,ratio,mist;
-  const heartLight=new Float32Array(innerWidth<680?81000:138000);
-  const points=grains(heartLight.length,heartLight);
+  const heartDepth=new Float32Array(innerWidth<680?81000:138000);
+  const weight=new Float32Array(heartDepth.length);
+  const arc=new Float32Array(heartDepth.length);
+  const points=grains(heartDepth.length,heartDepth,weight,arc);
   const snow=Array.from({length:820},()=>[random(),random(),random(),random()]);
   // Cache the diffuse night sky at low resolution. Stars stay sharp on the main canvas.
   function nightSky(){
@@ -276,19 +297,22 @@ export function createScene(canvas){
     const cy=top+.5*H;
     const ox=(cx+(.5*w-cx)*fold)*d,oy=(cy+(.5*h-cy)*fold)*d;
     const angle=turn*(1-burst)+orbitAngle*burst;
-    const tilt=pitch*(1-ease(heart))+inclination*burst;
+    const tilt=pitch*(1-ease(heart))+ease(heart)*(swayY+.08*sin(idle*1.24))+inclination*burst;
     const ca=cos(angle),sa=sin(angle),cp=cos(tilt),sp=sin(tilt);
     const size=H*d*gather,extent=.715*Math.max(W,D);
     const intro=reduced?1:ease(t/1.27);
     const cycle=(idle/1.22)%1;
     const pulse=reduced?0:Math.exp(-((cycle-.22)**2)/.004)+.57*Math.exp(-((cycle-.42)**2)/.006);
-    const throb=1+.066*pulse;
-    const offsetX=swayX+.017*sin(idle*1.23);
-    const offsetY=swayY+.007*cos(idle*.93);
+    const throb=1+.048*pulse;
+    const yaw=swayX-angle, hc=cos(yaw),hs=sin(yaw);
+    const floatY=.016*sin(idle*1.6);
     const wave=(idle*.31)%1.5-.24;
     const thin=mode==='ink'?.06:1;
     const draw=points;
-    const sparks=[];
+    const sparks=[],glints=[];
+    const sweep=(idle/3.66)%1*1.52-.26;
+    const echo=(cycle-.2)*1.64;
+    const heartMix=ease(heart);
     for(let j=0;j<draw.length;j+=16){
       const seed=draw[j+9],phase=draw[j+8],distance=draw[j+14];
       const q=clamp((release-.14*seed)/.86);
@@ -303,13 +327,10 @@ export function createScene(canvas){
       }
       if(heart>0){
         const a=ease((heart-.22*seed)/.78);
-        const layer=draw[j+11]-.4;
-        const hx=draw[j+12]*throb+offsetX*layer;
-        const hy=draw[j+13]*throb+offsetY*layer;
-        // Cancel the tree rotation so the silhouette stays facing the viewer.
-        x+=(ca*hx-x)*a+.17*sin(a*PI)*cos(phase+3*a);
-        y+=(hy-y)*a+.12*sin(a*PI)*sin(phase+3*a);
-        z+=(-sa*hx-z)*a;
+        const hx=draw[j+12],hz=heartDepth[j/16];
+        x+=((hc*hx-hs*hz)*throb-x)*a+.17*sin(a*PI)*cos(phase+3*a);
+        y+=(draw[j+13]*throb+floatY-y)*a+.12*sin(a*PI)*sin(phase+3*a);
+        z+=((hs*hx+hc*hz)*throb-z)*a;
       }
       // Differential rotation and a slow outward shimmer along the dust.
       const drift=expansion*(.17*sin(idle*.43-distance*5)+.16*(1-release));
@@ -325,8 +346,8 @@ export function createScene(canvas){
       if(px<1||py<1||px>=W-2||py>=D-2)continue;
       const beat=.5+.5*sin(phase+idle*(1.2+seed*3.7));
       const flash=beat**12;
-      const hue=expansion>draw[j+11]?draw[j+7]:heart>seed?(seed>.88?1:seed>.28?3:7):draw[j+3];
-      const col=palette[hue];
+      let hue=expansion>draw[j+11]?draw[j+7]:heart>seed?(seed>.84?1:seed>.67?0:seed>.42?7:seed>.09?3:2):draw[j+3];
+
       const lit=intro===1?1:.04+.96*ease((intro-(y+.5)*.72)*3.6);
       const light=.42+.36*beat+1.27*flash;
       const branch=clamp(.62+depth/(H*d)*1.85)*(.6+.48*clamp(1-9*Math.abs(y+.5-wave)));
@@ -337,9 +358,23 @@ export function createScene(canvas){
         energy+=((.16+facing*(2.4+6*chase))*(.5+clamp(y+.5))-energy)*(1-heart);
       }
       if(heart>0){
-        const glow=(heartLight[j/16]+.38*flash)*(1+.19*pulse);
-        energy+=(glow-energy)*ease(heart);
+        const front=clamp(.5+depth/(H*d)*1.92);
+        const key=clamp(.42-(dx*.85+dy*1.44)/(H*d));
+        const path=arc[j/16];
+        const crest=clamp(1-Math.abs(sweep-path)*5.8);
+        const band=ease(crest)*clamp(1-2.2*draw[j+11])*front;
+        const shimmer=clamp(1-6*Math.abs(echo-path));
+        const glow=(.30+front*(.54+.94*key)+.32*flash+band*1.52+shimmer*.31)
+          *weight[j/16]*(1+.18*pulse);
+        energy+=(glow-energy)*heartMix;
+        if(heart>seed&&expansion<=draw[j+11]){
+          if(band>.12&&seed<band*.9)hue=1;
+          else if(seed<.58)hue=seed<.08?2:3;
+          if(seed<.016&&flash>.72&&draw[j+10]>1.22&&front>.45)
+            glints.push(px/d,py/d,heartMix*ease((flash-.72)/.28)*front);
+        }
       }
+      const col=palette[hue];
       const treeEnergy=(.08+.92*gather*gather)*clamp(H*d/730)*energy;
       const cloudEnergy=(.24+3.64*clamp(distance*2.35))*(.45+.55*expansion)*ratio*(1+.34*clamp(zoom-.75)+.25*clamp(1-5*distance));
       const k=draw[j+10]*light*lit*thin*Math.min(2.6,zoom)*((1-expansion)*treeEnergy+expansion*cloudEnergy);
@@ -368,6 +403,10 @@ export function createScene(canvas){
       blurB.drawImage(blurA.canvas,0,0);
       c.globalAlpha=alpha;c.drawImage(blurB.canvas,0,0,w,h);
     }
+    for(let i=0;i<glints.length;i+=3){
+      const strength=glints[i+2];
+      stamp(spark,glints[i],glints[i+1],H*(.009+.019*strength),.82*strength);
+    }
     for(let i=0;i<sparks.length;i+=4){
       const energy=sparks[i+2];
       stamp(dots[sparks[i+3]],sparks[i],sparks[i+1],(1.2+energy*1.12),Math.min(1,energy*.38));
@@ -379,8 +418,11 @@ export function createScene(canvas){
     const dt=Math.min(.15,(now-last)/1000);last=now;
     t+=dt;
     if(!drag&&!hand&&!reduced)turn+=dt*.105*(1-mix)*(1-heart);
-    if(!drag){
-      swayX*=Math.exp(-dt*3);swayY*=Math.exp(-dt*3);
+    if(!drag&&t-lastTouch>.32){
+      const rest=reduced?0:.68*sin(t*.97);
+      const response=1-Math.exp(-dt*2.5);
+      swayX+=(rest+tau*Math.round((swayX-rest)/tau)-swayX)*response;
+      swayY*=1-response;
     }
     mix+=Math.sign(target-mix)*Math.min(Math.abs(target-mix),dt*(reduced?5:.48));
     if(mix>0){
@@ -444,8 +486,9 @@ export function createScene(canvas){
       return;
     }
     if(mode==='heart'){
-      swayX=Math.max(-.047,Math.min(.047,swayX+dx*.05));
-      swayY=Math.max(-.035,Math.min(.035,swayY+dy*.09));
+      lastTouch=t;
+      swayX+=dx*(drag?tau/(w*.009):1);
+      swayY=Math.max(-.92,Math.min(.92,swayY+dy));
       return;
     }
     turn+=dx;pitch=Math.max(-.47,Math.min(.47,pitch+dy));}
