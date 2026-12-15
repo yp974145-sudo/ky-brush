@@ -1,26 +1,13 @@
-import { createScene as createFallbackScene } from './scene.js?v=15';
+import { createScene } from './dream.js?v=40';
 
 const byId = (id) => document.getElementById(id);
 const experience = byId('experience');
-let scene;
-let canvas=byId('scene');
-const sceneOptions={letter:document.querySelector('.letter'),gesturePanel:document.querySelector('.gesture-panel')};
-try {
-  const {createScene}=await import('./scene-nebula26.js?v=26');
-  scene=createScene(canvas);
-  experience.dataset.renderer='webgl';
-  experience.dataset.edition='starlight';
-} catch(error) {
-  console.error('3D renderer unavailable:',error);
-  const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;
-  scene=createFallbackScene(canvas,sceneOptions);
-  experience.dataset.renderer='fallback';
-  experience.dataset.renderError=String(error?.message||error);
-  const warning=document.createElement('button');warning.type='button';warning.className='render-warning';warning.textContent='3D 未启动 · 点击重试';warning.title=experience.dataset.renderError;warning.addEventListener('click',()=>location.reload());experience.append(warning);
-}
+const canvas = byId('scene');
+const scene = createScene(canvas);
+experience.dataset.renderer = 'stardust';
 const sceneAction = byId('scene-action');
 const stateLabel = byId('state-label');
-const photoField = byId('photo-field');
+const albumButton = byId('add-photos');
 const photos = byId('photos');
 const dialog = byId('photo-dialog');
 const spotlight = byId('spotlight-image');
@@ -32,32 +19,16 @@ const cameraFeed = byId('camera-feed');
 const cameraStatus = byId('camera-status');
 const fullscreen = byId('fullscreen');
 const sound = byId('sound');
-const samplePhotos = [
-  { url: 'assets/memory-cabin.webp', name: '雪夜里的小屋' },
-  { url: 'assets/memory-globe.webp', name: '玻璃球里的冬天' },
-  { url: 'assets/memory-mugs.webp', name: '窗边的一点暖意' },
-  { url: 'assets/memory-gift.webp', name: '留给你的礼物' },
-];
-const positions = [
-  [.53, .29, 12, 76], [.76, .26, -9, 86], [.62, .65, -11, 82], [.85, .56, 13, 66],
-  [.65, .19, 6, 64], [.87, .35, -8, 67], [.51, .52, -8, 64], [.76, .69, 8, 70],
-  [.61, .41, -7, 63], [.77, .45, 11, 60], [.91, .23, 10, 57], [.68, .54, 9, 59],
-];
-const mobilePositions = [
-  [.21, .43], [.72, .42], [.33, .63], [.81, .61],
-  [.47, .39], [.88, .48], [.15, .54], [.59, .67], [.39, .51], [.64, .52], [.89, .39], [.57, .59],
-];
-const mobile = matchMedia('(max-width: 650px)');
 let scattered = false;
 let userPhotos = [];
 let currentPhoto = 0;
-let photoFocused = false;
 let noticeTimeout = 0;
 
 const sharedAlbum=new URLSearchParams(location.hash.slice(1));
 const albumId=sharedAlbum.get('album'),albumKey=sharedAlbum.get('key');
 let albumMode=!!albumId,albumReady=!albumMode;
-function gallery(){return albumMode?userPhotos:(userPhotos.length?userPhotos:samplePhotos);}
+const wishes=['愿每一次想念，都刚好有回音。','愿你在平凡的日子里，常常遇见惊喜。','愿我们明年，也能一起看雪。','愿你一直有做梦的勇气。'];
+let wishIndex=0;
 function decode64(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));}
 async function loadSharedAlbum(){
  if(!albumMode)return;
@@ -76,7 +47,7 @@ async function loadSharedAlbum(){
     if(typeof p.data!=='string'||!/^data:image\/(jpeg|webp|png);base64,/.test(p.data))throw Error('照片格式不正确');
     const img=new Image();img.src=p.data;await img.decode();return {url:p.data,name:'回忆 '+(i+1)};
   }));
-  userPhotos=loaded;albumReady=true;currentPhoto=0;renderCards();
+  userPhotos=loaded;albumReady=true;currentPhoto=0;syncAlbum();
   experience.dataset.album='ready';announce('专属回忆已就绪');
  }catch(e){experience.dataset.album='error';announce('专属相册无法打开，请检查完整链接或联系赠送者。');stateLabel.textContent='专属相册无法打开';console.warn('Album:',e.message);}
 }
@@ -89,50 +60,87 @@ function announce(message) {
   noticeTimeout = setTimeout(() => { notice.hidden = true; }, 3600);
 }
 
+const spells=byId('spells');
+byId('magic').onclick=()=>spells.showModal();
+byId('dismiss').onclick=()=>spells.close();
+spells.addEventListener('click',e=>{
+  const action=e.target.closest('[data-spell]')?.dataset.spell;
+  if(!action)return;
+  spells.close();
+  playSpell(action);
+});
+function playSpell(action){
+  if(action==='pinch'){
+    const next=dialog.open?currentPhoto+1:currentPhoto;
+    setScene(true);
+    if(userPhotos.length||albumMode)showPhoto(next);
+    else {
+      byId('wish-line').textContent=wishes[wishIndex++%wishes.length];
+      byId('wish-line').hidden=false;
+      scene.wish();
+    }
+    return;
+  }
+  if(dialog.open)dialog.close();
+  setScene(action==='open');
+  if(action==='heart'||action==='ink'){
+    scene.effect(action);
+    experience.dataset.effect=action;
+    sceneAction.textContent='变回树';
+    stateLabel.textContent=action==='heart'?'星光心跳':'星空写字';
+    if(action==='ink')announce('移动食指，或按住屏幕写下心愿');
+  }
+  if(action==='fire')scene.fireworks();
+}
+const fly=byId('fly'),returnOrbit=byId('return-orbit');
+fly.onclick=()=>scene.fly(true);
+returnOrbit.onclick=()=>scene.fly(false);
+canvas.addEventListener('flightstart',()=>{
+  experience.dataset.flying='yes';
+  returnOrbit.hidden=false;
+  returnOrbit.focus({preventScroll:true});
+});
+canvas.addEventListener('flightend',()=>{
+  delete experience.dataset.flying;
+  const focusBack=document.activeElement===returnOrbit;
+  returnOrbit.hidden=true;
+  if(focusBack)(scattered?fly:byId('toggle-scene')).focus({preventScroll:true});
+});
 function setScene(value) {
-  if (!value) { scene.clearFocus?.(); photoFocused=false; }
+  if(experience.dataset.effect){
+    delete experience.dataset.effect;
+    scene.effect('');
+    sceneAction.textContent='绽放星云';
+    stateLabel.textContent='圣诞树已点亮';
+  }
   if (value === scattered) return;
   if (!value && dialog.open) dialog.close();
   scattered = value;
   scene.setScattered(value);
+  document.querySelectorAll('.move-tip,.touch-hint').forEach(el=>{
+    el.textContent=value?'左右旋转 · 上下翻转':'拖动旋转';
+  });
   experience.dataset.scene = value ? 'scatter' : 'tree';
-  sceneAction.textContent = value ? '聚合成树' : '散开光点';
-  stateLabel.textContent = value ? '光点已散开 · 点亮一张回忆' : '圣诞树已点亮';
-  photoField.inert = !value;
+  sceneAction.textContent = value ? '聚合成树' : '绽放星云';
+  stateLabel.textContent = value ? '星云已展开' : '圣诞树已点亮';
+
 }
 
-function renderCards() {
-  if(scene.is3D){scene.setPhotos(gallery());photoField.hidden=true;photoFocused=false;return;}
-  const fragment = document.createDocumentFragment();
-  gallery().forEach((photo, index) => {
-    const [left, top, tilt, size] = positions[index];
-    const [x, y] = mobile.matches ? mobilePositions[index] : [left, top];
-    const button = document.createElement('button');
-    button.className = 'photo-card';
-    button.type = 'button';
-    button.setAttribute('aria-label', `查看照片 ${photo.name}`);
-    button.style.left = `${x * 100}%`;
-    button.style.top = `${y * 100}%`;
-    button.style.setProperty('--tilt', `${tilt}deg`);
-    button.style.setProperty('--card-size', `${Math.round(size * (mobile.matches ? .74 : 1))}px`);
-    const image = document.createElement('img');
-    image.src = photo.url;
-    image.alt = '';
-    image.draggable = false;
-    button.append(image);
-    button.addEventListener('click', () => showPhoto(index));
-    fragment.append(button);
-  });
-  photoField.replaceChildren(fragment);
+function syncAlbum(){
+  if(!userPhotos.length)return;
+  albumButton.hidden=false;
+  albumButton.style.removeProperty('display');
+  albumButton.lastElementChild.textContent='看照片';
+  byId('more-photos').hidden=albumMode||userPhotos.length>=12;
+  document.querySelector('[data-spell="pinch"] b').textContent='翻照片';
 }
 
 function showPhoto(index) {
-  const items = gallery();
+  const items = userPhotos;
   if(!albumReady||!items.length){announce('专属相册尚未就绪');return;}
   currentPhoto = (index + items.length) % items.length;
   experience.dataset.photoIndex=String(currentPhoto);
   const photo = items[currentPhoto];
-  if(scene.is3D){setScene(true);scene.focusPhoto(currentPhoto);photoFocused=true;return;}
   spotlight.src = photo.url;
   spotlight.alt = photo.name;
   caption.textContent = photo.name;
@@ -155,15 +163,15 @@ async function loadPhoto(file) {
   }
 }
 
-photoField.inert = true;
-scene.onPick?.(showPhoto);
-scene.onToggle?.(()=>setScene(!scattered));
-renderCards();
-if(albumMode)loadSharedAlbum();
-mobile.addEventListener('change', renderCards);
 
-byId('toggle-scene').addEventListener('click', () => setScene(!scattered));
-byId('add-photos').addEventListener('click', () => photos.click());
+scene.onToggle?.(()=>setScene(!experience.dataset.effect && !scattered));
+syncAlbum();
+if(albumMode)loadSharedAlbum();
+
+
+byId('toggle-scene').addEventListener('click', () => setScene(!experience.dataset.effect && !scattered));
+albumButton.addEventListener('click',()=>userPhotos.length?showPhoto(currentPhoto):photos.click());
+byId('more-photos').onclick=()=>{dialog.close();photos.click();};
 photos.addEventListener('change', async () => {
   const files = [...photos.files];
   photos.value = '';
@@ -181,9 +189,9 @@ photos.addEventListener('change', async () => {
       return;
     }
     userPhotos = userPhotos.concat(loaded);
-    currentPhoto = 0;
-    renderCards();
-    setScene(true);
+    currentPhoto = userPhotos.length-loaded.length;
+    syncAlbum();
+    showPhoto(currentPhoto);
     const skipped = files.length - loaded.length;
     const count = `已添加 ${loaded.length} 张照片`;
     announce(skipped ? `${count}，其余照片超出上限或无法打开` : count);
@@ -201,16 +209,15 @@ dialog.addEventListener('click', (event) => {
   if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
 });
 document.addEventListener('keydown', (event) => {
+  if(event.key==='Escape'&&!dialog.open&&!spells.open&&!returnOrbit.hidden)scene.fly(false);
   if (dialog.open) {
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       showPhoto(currentPhoto + (event.key === 'ArrowLeft' ? -1 : 1));
     }
-  } else if (photoFocused && event.key === 'Escape') {scene.clearFocus?.();photoFocused=false;
-  } else if (photoFocused && ['ArrowLeft','ArrowRight'].includes(event.key)) {event.preventDefault();showPhoto(currentPhoto+(event.key==='ArrowLeft'?-1:1));
   } else if (event.code === 'Space' && !event.repeat && !event.target.closest?.('button, input, textarea, a, [contenteditable]')) {
     event.preventDefault();
-    setScene(!scattered);
+    setScene(!experience.dataset.effect && !scattered);
   }
 });
 
@@ -345,29 +352,41 @@ function stopCam(message='手势已关闭 · 点击开启'){
  pinchGate.reset();lastGesture=applied=null;stable=0;handX=handY=null;handAt=0;scene.setHandActive?.(false);state('idle');toggleLabel(camera,false,'关闭摄像头','开启摄像头');say(message);
 }
 function interpret(p,now){
- if(!p){pinchGate.missing();lastGesture=applied=null;stable=0;handX=handY=null;scene.setHandActive?.(false);panel.dataset.handVisible='0';say(now-seenHandAt>4500?'未识别到手 · 请将手掌放在画面中央':'请伸手');return;}
+ if(!p){if(now-seenHandAt>700)pinchGate.reset();else pinchGate.missing();lastGesture=applied=null;stable=0;handX=handY=null;scene.setHandActive?.(false);panel.dataset.handVisible='0';say(now-seenHandAt>4500?'未识别到手 · 请将手掌放在画面中央':'请伸手');return;}
  seenHandAt=now;panel.dataset.handVisible='1';panel.dataset.handFrames=String(++handFrames);
- // Original distance-ratio classifier (scaled to actual capture aspect ratio).
+ if(spells.open)return;
  const w=v.videoWidth||256,h=v.videoHeight||192;
  const dist=(i,j)=>Math.hypot((p[i].x-p[j].x)*w,(p[i].y-p[j].y)*h);
- const palm=Math.max(15,dist(0,9)),n=[8,12,16,20].filter(i=>dist(i,0)>dist(i-2,0)*1.10).length;
- const pinch=pinchGate.step(dist(4,8)/palm,n>=1||dist(8,5)>palm*.60);
- const g=pinch.active?'pinch':n>=3?'open':n<=1?'fist':null;
- if(pinch.fire){if(!scattered)setScene(true);showPhoto(dialog.open||photoFocused?currentPhoto+1:currentPhoto);}
+ const palm=Math.max(15,dist(0,9));
+ const fingers=[8,12,16,20].map(i=>dist(i,0)>dist(i-2,0)*1.1);
+ const n=fingers.filter(Boolean).length;
+ const [index,middle,ring,pinky]=fingers;
+ if(!n)pinchGate.reset();
+ const pinch=pinchGate.step(dist(4,8)/palm,n>=1);
+ let g=null;
+ if(pinch.active)g='pinch';
+ else if(n>=3)g='open';
+ else if(index&&!ring){
+   if(middle&&!pinky&&dist(8,12)>.29*palm)g='heart';
+   if(!middle&&pinky)g='fire';
+   if(!middle&&!pinky)g='ink';
+ }else if(!n)g='fist';
+ if(pinch.fire)playSpell('pinch');
  if(g===lastGesture)stable++;else{lastGesture=g;stable=1;}
  if(stable>=2&&g!==applied){
-  applied=g;
-  if(g==='open'&&!photoFocused&&!dialog.open){setScene(true);}
-  if(g==='fist'){if(dialog.open)dialog.close();setScene(false);}
-
+   applied=g;
+   if(g&&g!=='pinch'&&!(dialog.open&&g==='open'))playSpell(g);
  }
- const steer=g!=='pinch'&&!photoFocused&&!dialog.open;
+ if(g==='ink'&&applied===g&&experience.dataset.effect==='ink'){
+   scene.write(1-p[8].x,p[8].y);
+ }
+ const steer=(g==='open'||g==='fist')&&!dialog.open;
  scene.setHandActive?.(steer);
  if(steer){const x=1-p[9].x,y=p[9].y;
   if(handX!==null&&now-handAt<850){const dx=x-handX,dy=y-handY;const clamp=(a,b)=>Math.max(-b,Math.min(b,a));if(Math.hypot(dx,dy)>.006)scene.rotateBy?.(clamp(dx*9,.65),clamp(dy*4.8,.34));}
   handX=x;handY=y;handAt=now;
  }else{handX=handY=null;}
- say(({open:'张开 · 散开 / 移手旋转',fist:'握拳 · 聚合 / 移手旋转',pinch:'捏合 · 松开再捏切换下一张'})[g]||'已检测到手部 · 移手旋转');
+ say(({heart:'比耶 · 星光心跳',fire:'烟花 · 换个手势再放一次',ink:'食指 · 移动指尖写字',open:'左右旋转 · 上下翻转星云',fist:'握拳 · 聚合 / 移手旋转',pinch:userPhotos.length?'捏合 · 松开再捏切换下一张':'捏合 · 许个心愿'})[g]||'已检测到手部 · 移手旋转');
 }
 async function startCam(){
  if(stream||pending||running||stopped)return;
@@ -409,9 +428,7 @@ async function startCam(){
 function activate(){if(running||pending||stream){stopped=true;stopCam();return;}stopped=false;blocked=false;startCam();}
 camera.addEventListener('click',e=>{e.stopPropagation();activate();});
 panel.addEventListener('click',()=>{if(!running&&!pending){stopped=false;blocked=false;startCam();}});
-document.addEventListener('click',e=>{if(!panel.contains(e.target)&&!stream&&!pending&&!stopped&&!blocked)startCam();},{capture:true});
 window.addEventListener('pagehide',()=>{paused=!!stream&&!stopped;stopCam();});
 window.addEventListener('pageshow',e=>{if(e.persisted&&paused&&!stopped){paused=false;startCam();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream){lastFrameAt=performance.now();v.play().catch(()=>{});}});
-state('idle');say('轻触开启手势 · 仅本机识别');
-(async()=>{try{if((await navigator.permissions?.query({name:'camera'}))?.state==='granted')startCam();}catch{}})();
+state('idle');say('点击开启手势 · 仅本机识别');
